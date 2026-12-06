@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard BI — PT Falih Desta Niaga Digital</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- D3.js v7 -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Dashboard Business Intelligence</h1>
+      <p class="subtitle">PT Falih Desta Niaga Digital · E-Commerce Analytics (2021–2025)</p>
+    </div>
+    <nav class="tabs" aria-label="Halaman Dashboard">
+      <button class="tab-btn active" data-tab="overview">Executive Overview</button>
+      <button class="tab-btn" data-tab="analytical">Analytical View</button>
+      <button class="tab-btn" data-tab="diagnostic">Detail / Diagnostic</button>
+    </nav>
+  </header>
+
+  <section class="filters" aria-label="Filter Global">
+    <div class="filter-group">
+      <label for="filter-year">Tahun</label>
+      <select id="filter-year">
+        <option value="all">Semua Tahun</option>
+        <option value="2021">2021</option>
+        <option value="2022">2022</option>
+        <option value="2023">2023</option>
+        <option value="2024">2024</option>
+        <option value="2025">2025</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="filter-channel">Saluran Penjualan</label>
+      <select id="filter-channel">
+        <option value="all">Semua Saluran</option>
+        <option value="Mobile App">Mobile App</option>
+        <option value="Website">Website</option>
+        <option value="Marketplace">Marketplace</option>
+        <option value="Social Media">Social Media</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="filter-segment">Segmen Pelanggan</label>
+      <select id="filter-segment">
+        <option value="all">Semua Segmen</option>
+        <option value="Consumer">Consumer</option>
+        <option value="Premium">Premium</option>
+        <option value="VIP">VIP</option>
+        <option value="Business">Business</option>
+      </select>
+    </div>
+    <button id="btn-reset" class="btn-reset" type="button">Reset Filter</button>
+  </section>
+
+  <main class="container">
+    <section id="tab-overview" class="tab-panel active">
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Rata-rata Profit / Pesanan</span>
+          <strong class="kpi-value" id="kpi-profit-order">-</strong>
+          <span class="kpi-target">Target: >= $175</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Margin Profit / Unit</span>
+          <strong class="kpi-value" id="kpi-profit-unit">-</strong>
+          <span class="kpi-target">Target: >= $105</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Tingkat Retur</span>
+          <strong class="kpi-value" id="kpi-return-rate">-</strong>
+          <span class="kpi-target">Target: <= 1.693 pesanan/thn</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Tingkat Pembatalan</span>
+          <strong class="kpi-value" id="kpi-cancel-rate">-</strong>
+          <span class="kpi-target">Target: <= 1.505 pesanan/thn</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Kegagalan Pembayaran</span>
+          <strong class="kpi-value" id="kpi-payment-fail">-</strong>
+          <span class="kpi-target">Target: <= 1.885 pesanan/thn</span>
+        </article>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card" id="chart-overview-trend">
+          <h2>Tren Keuntungan & Pesanan Bulanan</h2>
+          <div class="chart-slot">Siap diisi visualisasi D3.js dari <code>data/processed/</code></div>
+        </div>
+        <div class="chart-card" id="chart-overview-channel">
+          <h2>Kontribusi Profit per Saluran Penjualan</h2>
+          <div class="chart-slot">Siap diisi visualisasi D3.js dari <code>data/processed/</code></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-analytical" class="tab-panel">
+      <div class="chart-grid">
+        <div class="chart-card" id="chart-analytical-category">
+          <h2>Performa Profit & Kuantitas per Kategori Produk</h2>
+          <div class="chart-slot">Siap diisi visualisasi D3.js + cross-filtering</div>
+        </div>
+        <div class="chart-card" id="chart-analytical-segment">
+          <h2>Segmentasi Pelanggan & Wilayah</h2>
+          <div class="chart-slot">Siap diisi visualisasi D3.js + drill-down</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-diagnostic" class="tab-panel">
+      <div class="chart-grid">
+        <div class="chart-card" id="chart-diagnostic-return">
+          <h2>Diagnostik Retur: Kategori, Pemasok & Alasan Retur</h2>
+          <div class="chart-slot">Siap diisi visualisasi D3.js</div>
+        </div>
+        <div class="chart-card" id="chart-diagnostic-payment">
+          <h2>Diagnostik Pembatalan & Kegagalan Metode Pembayaran</h2>
+          <div class="chart-slot">Siap diisi visualisasi D3.js</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+  <script src="js/main.js"></script>
+</body>
+</html>
