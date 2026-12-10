@@ -1,6 +1,7 @@
 # Data mentah berukuran besar (unduh dari Kaggle, jangan di-push ke GitHub)
 data/raw/*
 !data/raw/.gitkeep
+data/staging/*
 
 # Python / Jupyter
 __pycache__/
