@@ -1,4 +1,4 @@
-﻿import pandas as pd
+import pandas as pd
 import os
 
 STAGE_DIR = "data/staging"
@@ -55,6 +55,7 @@ items_enriched = items.merge(
 )
 
 # A. fact_sales_monthly (Tren penjualan & profit bulanan per wilayah, segmen, kategori & channel)
+# Catatan frontend: total_orders di tabel ini bersifat per kategori produk; untuk total order keseluruhan gunakan fact_order_operations.csv agar tidak terhitung ganda.
 fact_sales_monthly = items_enriched.groupby([
     "order_month", "region", "customer_segment", "product_category", "sales_channel"
 ], as_index=False).agg(
@@ -91,11 +92,11 @@ for df_agg in [fact_sales_monthly, fact_order_operations, fact_product_returns]:
     num_cols = df_agg.select_dtypes(include=["float64"]).columns
     df_agg[num_cols] = df_agg[num_cols].round(2)
 
-# 4. Validasi 5 KPI Utama (Bilangan bulat sesuai kesepakatan tim)
+# 4. Validasi 5 KPI Utama (Bilangan bulat sesuai kesepakatan tim; KPI_1 menggunakan pesanan Completed)
 years_count = orders["order_year"].nunique()
 kpi_summary = pd.DataFrame([
-    {"kpi_id": "KPI_1", "kpi_name": "Rata-rata Profit per Order (All)", "value": int(round(orders["profit"].mean())), "unit": "USD"},
-    {"kpi_id": "KPI_1B", "kpi_name": "Rata-rata Profit per Order (Completed)", "value": int(round(orders.loc[orders["order_status"] == "Completed", "profit"].mean())), "unit": "USD"},
+    {"kpi_id": "KPI_1", "kpi_name": "Rata-rata Profit per Order (Completed)", "value": int(round(orders.loc[orders["order_status"] == "Completed", "profit"].mean())), "unit": "USD"},
+    {"kpi_id": "KPI_1_ALL", "kpi_name": "Rata-rata Profit per Order (All - Referensi)", "value": int(round(orders["profit"].mean())), "unit": "USD"},
     {"kpi_id": "KPI_2", "kpi_name": "Margin Profit per Unit", "value": int(round(orders["profit"].sum() / orders["quantity"].sum())), "unit": "USD/unit"},
     {"kpi_id": "KPI_3", "kpi_name": "Rata-rata Order Returned per Tahun", "value": int(round((orders["order_status"] == "Returned").sum() / years_count)), "unit": "orders/year"},
     {"kpi_id": "KPI_4", "kpi_name": "Rata-rata Order Cancelled per Tahun", "value": int(round((orders["order_status"] == "Cancelled").sum() / years_count)), "unit": "orders/year"},

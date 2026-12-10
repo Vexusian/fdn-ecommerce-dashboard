@@ -1,6 +1,6 @@
 kpi_id,kpi_name,value,unit
-KPI_1,Rata-rata Profit per Order (All),551,USD
-KPI_1B,Rata-rata Profit per Order (Completed),526,USD
+KPI_1,Rata-rata Profit per Order (Completed),526,USD
+KPI_1_ALL,Rata-rata Profit per Order (All - Referensi),551,USD
 KPI_2,Margin Profit per Unit,98,USD/unit
 KPI_3,Rata-rata Order Returned per Tahun,1892,orders/year
 KPI_4,Rata-rata Order Cancelled per Tahun,1680,orders/year
