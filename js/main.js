@@ -405,12 +405,12 @@
     const failPerYear = Math.round(failOrders / yearsCount);
 
     const compPct = totalOrders > 0 ? (compOrders / totalOrders) * 100 : 0;
-    const diff1 = avgProfitComp - 600;
+    const diff1 = avgProfitComp - 575;
     document.getElementById("ov-kpi-1").textContent = `$${C.fmtInt(avgProfitComp)}`;
-    document.getElementById("ov-kpi-1-sub").textContent = `Pesanan selesai (${C.fmtPct(compPct)}) • Target ≥ $600`;
+    document.getElementById("ov-kpi-1-sub").textContent = `Pesanan selesai (${C.fmtPct(compPct)}) • Target ≥ $575`;
     const pill1 = document.getElementById("ov-kpi-1-pill");
     pill1.textContent = diff1 >= 0 ? `+$${C.fmtInt(diff1)}` : `-$${C.fmtInt(Math.abs(diff1))}`;
-    pill1.title = `KPI 1 Utama (Completed: ${C.fmtInt(compOrders)} pesanan / ${C.fmtPct(compPct)}) • Aktual $${C.fmtInt(avgProfitComp)} vs Target ≥ $600 (Baseline kpi_summary.csv: $${C.fmtInt(getKpiBaseline("KPI_1", 526))})`;
+    pill1.title = `KPI 1 Utama (Completed: ${C.fmtInt(compOrders)} pesanan / ${C.fmtPct(compPct)}) • Aktual $${C.fmtInt(avgProfitComp)} vs Target ≥ $575 (Baseline kpi_summary.csv: $${C.fmtInt(getKpiBaseline("KPI_1", 526))})`;
     pill1.className = `kpi-pill ${diff1 >= 0 ? "pill-mint" : "pill-amber"}`;
 
     document.getElementById("ov-kpi-1-all").textContent = `$${C.fmtInt(avgProfitAll)}`;
