@@ -1,6 +1,6 @@
 /* ==========================================================================
    E-Commerce Analytics — PT Falih Desta Niaga Digital
-   Desain Visual UX (Dashboard Halaman 1-4)
+   Desain Visual UX (Rujukan: docs/wireframes/page-1..4-*.jpeg)
    ========================================================================== */
 
 :root {
@@ -227,11 +227,15 @@ html, body {
 
 .page-header {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   position: relative;
+}
+
+.header-title-wrap {
+  min-width: 0;
 }
 
 .header-title-wrap h1 {
@@ -240,19 +244,16 @@ html, body {
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
-}
-
-.page-subtitle {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--muted);
+  white-space: nowrap;
 }
 
 .header-controls {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
   position: relative;
 }
 
@@ -262,15 +263,31 @@ html, body {
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
-  width: 34px;
   height: 32px;
+  padding: 0 11px;
+  gap: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ink-secondary);
   cursor: pointer;
   box-shadow: var(--shadow-card);
   transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.kpi-scope-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--amber-bg);
+  color: var(--amber-ink);
+  margin-left: 5px;
+  vertical-align: middle;
 }
 
 .filter-icon-btn:hover, .filter-icon-btn.open {
@@ -665,8 +682,9 @@ html, body {
 
 .card-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
+  line-height: 1.32;
   color: var(--ink);
 }
 
@@ -794,6 +812,32 @@ html, body {
   gap: 6px;
 }
 
+.donut-legend.donut-legend-scroll {
+  max-height: 164px;
+  overflow-y: auto;
+  padding-right: 4px;
+  gap: 4px;
+}
+
+.btn-back-drill {
+  appearance: none;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  color: #1e40af;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.btn-back-drill:hover {
+  background: #dbeafe;
+}
+
 .donut-stacked .donut-legend {
   width: 100%;
   display: grid;
@@ -905,7 +949,216 @@ svg text {
   font-variant-numeric: tabular-nums;
 }
 
+/* ==================== KPI BULLET, BRUSH & DETAIL TABLES ==================== */
+.kpi-bullet {
+  margin-top: 2px;
+  width: 100%;
+}
+
+.brush-strip .selection {
+  fill: #4f6575;
+  fill-opacity: 0.22;
+  stroke: #4f6575;
+  stroke-width: 1.2;
+  rx: 4;
+}
+
+.brush-strip .handle {
+  fill: #e5b060;
+}
+
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+
+.table-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.table-search {
+  min-width: 240px;
+  max-width: 340px;
+  flex: 1 1 240px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.table-search:focus {
+  outline: 2px solid var(--sky);
+  border-color: var(--slate);
+  background: var(--surface);
+}
+
+.select-inline {
+  width: auto;
+  display: inline-block;
+  padding: 4px 24px 4px 8px;
+}
+
+.pager-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.detail-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.data-table thead th {
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+  font-weight: 700;
+  font-size: 11.2px;
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.data-table thead th.num,
+.data-table tbody td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sort-th {
+  cursor: pointer;
+}
+
+.sort-th:hover {
+  background: #e9eff5;
+  color: var(--ink);
+}
+
+.sort-th.sorted-asc::after {
+  content: " ▲";
+  font-size: 9px;
+  color: var(--slate);
+}
+
+.sort-th.sorted-desc::after {
+  content: " ▼";
+  font-size: 9px;
+  color: var(--slate);
+}
+
+.data-table tbody td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.data-table tbody tr.clickable-row {
+  cursor: pointer;
+}
+
+.data-table tbody tr.row-selected {
+  background: #eff6ff;
+}
+
+.risk-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.risk-high { background: var(--rose-bg); color: var(--rose-ink); }
+.risk-mid { background: var(--amber-bg); color: var(--amber-ink); }
+.risk-low { background: var(--mint-bg); color: var(--mint-ink); }
+
+.table-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.pager-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager-btn {
+  appearance: none;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.pager-btn:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+.pager-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
 @media (max-width: 900px) {
+  .page-header {
+    flex-wrap: wrap;
+  }
+  .header-controls {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
   .app-layout {
     flex-direction: column;
   }
