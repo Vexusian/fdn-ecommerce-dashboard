@@ -82,15 +82,14 @@
       <header class="page-header">
         <div class="header-title-wrap">
           <h1 id="page-title">Overview</h1>
-          <p id="page-subtitle" class="page-subtitle">Ringkasan umum performa penjualan, profitabilitas, dan operasional bisnis e-commerce.</p>
         </div>
 
         <div class="header-controls">
-          <span id="returns-only-pill" class="pill-badge pill-amber" hidden>
+          <span id="returns-only-pill" class="pill-badge pill-amber" title="Menampilkan pesanan berstatus Returned (tanpa Cancelled &amp; No Return)" hidden>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
             </svg>
-            Filter: Returned Only (Tanpa Cancelled &amp; No Return)
+            Returned Only
           </span>
 
           <div class="filter-pill-wrap">
@@ -111,18 +110,19 @@
             </select>
           </div>
 
-          <button type="button" id="btn-filter-popover" class="filter-icon-btn" title="Filter Lanjutan" aria-expanded="false" aria-controls="filter-popover">
+          <button type="button" id="btn-filter-popover" class="filter-icon-btn" title="Filter Dimensi" aria-expanded="false" aria-controls="filter-popover">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
             </svg>
+            <span>Filter</span>
             <span id="filter-popover-count" class="filter-dot-count" hidden>0</span>
           </button>
 
           <!-- Floating Filter Popover -->
           <div id="filter-popover" class="filter-popover" role="dialog" aria-label="Filter Lanjutan" hidden>
             <div class="pop-head">
-              <span>Filter Dimensi</span>
-              <button type="button" id="btn-reset" class="btn-reset-sm">Reset</button>
+              <span>Filter Dimensi Global</span>
+              <button type="button" id="btn-reset" class="btn-reset-sm">Reset Filter</button>
             </div>
             <div class="pop-field">
               <label for="filter-region">Wilayah</label>
@@ -146,7 +146,7 @@
         </div>
       </header>
 
-      <!-- Active Cross-Filter / Scope Notice Bar -->
+      <!-- Active Cross-Filter Chips -->
       <div id="active-chips" class="active-chips" hidden></div>
 
       <!-- Loading Indicator -->
@@ -159,7 +159,7 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Average Profit per Order (Completed)</span>
-                <span class="kpi-sub" id="ov-kpi-1-sub">Pesanan selesai • Target ≥ $600</span>
+                <span class="kpi-sub" id="ov-kpi-1-sub">Target ≥ $575</span>
               </div>
               <span class="kpi-icon-box icon-amber">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
@@ -169,13 +169,13 @@
               <strong class="kpi-value tabular-nums" id="ov-kpi-1">-</strong>
               <span class="kpi-pill pill-amber" id="ov-kpi-1-pill">-</span>
             </div>
+            <div class="kpi-bullet" id="ov-kpi-1-bullet"></div>
           </article>
 
           <article class="kpi-card">
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Average Profit per Order (All)</span>
-                <span class="kpi-sub" id="ov-kpi-1-all-sub">Referensi seluruh pesanan</span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
@@ -191,7 +191,7 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Margin Profit per Unit</span>
-                <span class="kpi-sub">Target ≥ $105</span>
+                <span class="kpi-sub">Target ≥ $105/unit</span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
@@ -201,6 +201,7 @@
               <strong class="kpi-value tabular-nums" id="ov-kpi-2">-</strong>
               <span class="kpi-pill pill-amber" id="ov-kpi-2-pill">-</span>
             </div>
+            <div class="kpi-bullet" id="ov-kpi-2-bullet"></div>
           </article>
 
           <article class="kpi-card">
@@ -217,6 +218,7 @@
               <strong class="kpi-value tabular-nums" id="ov-kpi-3">-</strong>
               <span class="kpi-pill pill-amber" id="ov-kpi-3-pill">-</span>
             </div>
+            <div class="kpi-bullet" id="ov-kpi-3-bullet"></div>
           </article>
 
           <article class="kpi-card">
@@ -233,6 +235,7 @@
               <strong class="kpi-value tabular-nums" id="ov-kpi-4">-</strong>
               <span class="kpi-pill pill-sky" id="ov-kpi-4-pill">-</span>
             </div>
+            <div class="kpi-bullet" id="ov-kpi-4-bullet"></div>
           </article>
 
           <article class="kpi-card">
@@ -249,6 +252,7 @@
               <strong class="kpi-value tabular-nums" id="ov-kpi-5">-</strong>
               <span class="kpi-pill pill-rose" id="ov-kpi-5-pill">-</span>
             </div>
+            <div class="kpi-bullet" id="ov-kpi-5-bullet"></div>
           </article>
         </section>
 
@@ -256,8 +260,8 @@
           <article class="card col-7">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Tren Penjualan Bulanan</h2>
-                <p class="card-sub" id="ov-trend-sub">Total penjualan bersih bulanan (juta USD)</p>
+                <h2 class="card-title" id="ov-title-trend">Lonjakan Penjualan Konsisten Terjadi di Q4</h2>
+                <p class="card-sub" id="ov-trend-sub">Jan 2021 – Des 2025 (60 bln)</p>
               </div>
               <div class="card-actions">
                 <div class="legend-inline">
@@ -272,8 +276,7 @@
           <article class="card col-5">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Penjualan Berdasarkan Wilayah</h2>
-                <p class="card-sub">Kontribusi pendapatan menurut kawasan geografis</p>
+                <h2 class="card-title" id="ov-title-region">Wilayah South Memimpin Kontribusi Penjualan</h2>
               </div>
               <span class="card-badge pill-cream" id="ov-region-badge">5 Wilayah</span>
             </div>
@@ -283,8 +286,11 @@
           <article class="card col-5">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Penjualan Berdasarkan Kategori Produk</h2>
-                <p class="card-sub">Proporsi kontribusi net sales per kategori</p>
+                <h2 class="card-title" id="ov-title-category">Electronics Mendominasi Penjualan Kategori Produk</h2>
+              </div>
+              <div class="card-actions">
+                <button type="button" id="ov-cat-back" class="btn-back-drill" hidden>← Kembali</button>
+                <span class="card-badge pill-slate" id="ov-cat-badge" title="Proporsi kontribusi per kategori produk (basis item pesanan)">Proporsi %</span>
               </div>
             </div>
             <div class="chart-slot" id="chart-ov-category"></div>
@@ -293,8 +299,7 @@
           <article class="card col-7">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Penjualan Berdasarkan Saluran Penjualan</h2>
-                <p class="card-sub">Perbandingan volume penjualan antar saluran digital</p>
+                <h2 class="card-title" id="ov-title-channel">Mobile App &amp; Website Menopang Mayoritas Pendapatan</h2>
               </div>
               <span class="card-badge pill-slate" id="ov-channel-top">Top: -</span>
             </div>
@@ -310,13 +315,12 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Total Gross Sales</span>
-                <span class="kpi-sub">Sebelum diskon &amp; pajak</span>
               </div>
               <span class="kpi-icon-box">$</span>
             </div>
             <div class="kpi-bottom">
               <strong class="kpi-value tabular-nums" id="sp-kpi-gross">-</strong>
-              <span class="kpi-pill pill-mint" id="sp-kpi-gross-pill">Gross</span>
+              <span class="kpi-pill pill-mint" id="sp-kpi-gross-pill">Item Grain</span>
             </div>
           </article>
 
@@ -324,7 +328,6 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Total Net Sales</span>
-                <span class="kpi-sub">Pendapatan bersih aktual</span>
               </div>
               <span class="kpi-icon-box icon-amber">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/></svg>
@@ -332,7 +335,7 @@
             </div>
             <div class="kpi-bottom">
               <strong class="kpi-value tabular-nums" id="sp-kpi-net">-</strong>
-              <span class="kpi-pill pill-mint" id="sp-kpi-net-pill">Aktual</span>
+              <span class="kpi-pill pill-mint" id="sp-kpi-net-pill">Item Grain</span>
             </div>
           </article>
 
@@ -340,7 +343,6 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Total Profit</span>
-                <span class="kpi-sub" id="sp-kpi-margin-sub">Margin bersih -</span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
@@ -356,7 +358,6 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Total Orders</span>
-                <span class="kpi-sub" id="sp-kpi-orders-sub">Total transaksi tercatat</span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>
@@ -373,8 +374,8 @@
           <article class="card col-7">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Tren Net Sales Bulanan</h2>
-                <p class="card-sub" id="sp-trend-sub">Realisasi net sales vs rata-rata</p>
+                <h2 class="card-title" id="sp-title-trend">Net Sales Bulanan Memuncak pada Desember</h2>
+                <p class="card-sub" id="sp-trend-sub">Jan 2021 – Des 2025 (60 bln)</p>
               </div>
               <div class="card-actions">
                 <div class="legend-inline">
@@ -389,8 +390,7 @@
           <article class="card col-5">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Profit Berdasarkan Kategori Produk</h2>
-                <p class="card-sub">Kontribusi laba bersih menurut kategori utama (Top 5)</p>
+                <h2 class="card-title" id="sp-title-category">Electronics Menghasilkan Profit Terbesar per Kategori</h2>
               </div>
             </div>
             <div class="chart-slot" id="chart-sp-category"></div>
@@ -399,8 +399,7 @@
           <article class="card col-4">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Penjualan Berdasarkan Wilayah</h2>
-                <p class="card-sub">Net sales menurut kawasan</p>
+                <h2 class="card-title" id="sp-title-region">Kawasan South Menyumbang Net Sales Tertinggi</h2>
               </div>
             </div>
             <div class="chart-slot" id="chart-sp-region"></div>
@@ -409,8 +408,7 @@
           <article class="card col-4">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Segmen Pelanggan</h2>
-                <p class="card-sub">Distribusi penjualan per segmen</p>
+                <h2 class="card-title" id="sp-title-segment">Segmen Consumer Mendominasi Total Pendapatan</h2>
               </div>
             </div>
             <div class="chart-slot" id="chart-sp-segment"></div>
@@ -419,8 +417,7 @@
           <article class="card col-4">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Saluran Penjualan</h2>
-                <p class="card-sub">Gross vs Net per channel</p>
+                <h2 class="card-title" id="sp-title-channel">Selisih Gross–Net Terjaga di Seluruh Saluran</h2>
               </div>
               <div class="legend-inline">
                 <span><i class="dot" style="background:#DCE7EE"></i>Gross</span>
@@ -428,6 +425,49 @@
               </div>
             </div>
             <div class="chart-slot" id="chart-sp-channel"></div>
+          </article>
+
+          <!-- Tabel Detail & Drill-Down Kinerja Penjualan -->
+          <article class="card col-12" id="card-sp-detail">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="sp-title-table">Rincian Profitabilitas per Kategori, Wilayah, Saluran, dan Segmen</h2>
+              </div>
+              <span class="card-badge pill-slate" id="sp-table-badge">Semua Kategori • 2021–2025</span>
+            </div>
+            <div class="table-toolbar">
+              <input type="search" id="sp-table-search" class="table-search" placeholder="Cari kategori, wilayah, saluran, atau segmen..." aria-label="Cari rincian penjualan" />
+              <div class="table-toolbar-right">
+                <button type="button" id="sp-clear-drill" class="btn-reset-sm" hidden>Hapus Drill-Down</button>
+                <label class="pager-label">Baris:
+                  <select id="sp-page-size" class="pop-select select-inline">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="detail-table-wrap">
+              <table class="data-table" id="sp-detail-table">
+                <thead>
+                  <tr>
+                    <th class="sort-th" data-sort="product_category">Kategori</th>
+                    <th class="sort-th" data-sort="region">Wilayah</th>
+                    <th class="sort-th" data-sort="sales_channel">Saluran</th>
+                    <th class="sort-th" data-sort="customer_segment">Segmen</th>
+                    <th class="sort-th num" data-sort="total_quantity">Unit</th>
+                    <th class="sort-th num" data-sort="gross_sales">Gross Sales</th>
+                    <th class="sort-th num" data-sort="discount_amount">Diskon</th>
+                    <th class="sort-th num" data-sort="net_sales">Net Sales</th>
+                    <th class="sort-th num" data-sort="profit">Profit</th>
+                    <th class="sort-th num" data-sort="margin_pct">Margin %</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="table-pager" id="sp-table-pager"></div>
           </article>
         </div>
       </main>
@@ -439,7 +479,6 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Total Orders</span>
-                <span class="kpi-sub">Seluruh pesanan masuk</span>
               </div>
               <span class="kpi-icon-box icon-amber">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
@@ -455,7 +494,6 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Completed Orders</span>
-                <span class="kpi-sub">Terkirim &amp; selesai</span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
@@ -471,7 +509,6 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Cancelled Orders</span>
-                <span class="kpi-sub">Dibatalkan sebelum kirim</span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>
@@ -487,7 +524,6 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Payment Failed Orders</span>
-                <span class="kpi-sub">Gagal otorisasi bayar</span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
@@ -504,8 +540,8 @@
           <article class="card col-6">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Tren Pesanan Bulanan</h2>
-                <p class="card-sub">Volume pesanan masuk per bulan</p>
+                <h2 class="card-title" id="op-title-trend">Volume Pesanan Bulanan Melonjak pada Akhir Tahun</h2>
+                <p class="card-sub" id="op-trend-sub">Jan 2021 – Des 2025 (60 bln)</p>
               </div>
               <div class="card-actions">
                 <span class="card-badge pill-cream" id="op-peak-badge">Puncak: -</span>
@@ -517,8 +553,7 @@
           <article class="card col-3">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Status Pesanan</h2>
-                <p class="card-sub">Proporsi status akhir</p>
+                <h2 class="card-title" id="op-title-order-status">Mayoritas Pesanan Selesai Terkirim</h2>
               </div>
             </div>
             <div class="chart-slot" id="chart-op-order-status"></div>
@@ -527,8 +562,7 @@
           <article class="card col-3">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Status Pembayaran</h2>
-                <p class="card-sub">Keberhasilan otorisasi</p>
+                <h2 class="card-title" id="op-title-payment-status">Tingkat Kegagalan Pembayaran Mencapai 7,5%</h2>
               </div>
             </div>
             <div class="chart-slot" id="chart-op-payment-status"></div>
@@ -537,8 +571,7 @@
           <article class="card col-6">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Pesanan Berdasarkan Metode Pembayaran</h2>
-                <p class="card-sub">Preferensi metode pembayaran pelanggan</p>
+                <h2 class="card-title" id="op-title-payment-method">Credit Card &amp; Debit Card Mendominasi Transaksi</h2>
               </div>
             </div>
             <div class="chart-slot" id="chart-op-payment-method"></div>
@@ -547,8 +580,7 @@
           <article class="card col-6">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Status Pesanan Berdasarkan Saluran Penjualan</h2>
-                <p class="card-sub">Komposisi status pesanan per channel (Stacked Bar)</p>
+                <h2 class="card-title" id="op-title-channel-stacked">Mobile App Memimpin Volume Pesanan Lintas Saluran</h2>
               </div>
               <div class="legend-inline">
                 <span><i class="dot" style="background:#B3D2E3"></i>Completed</span>
@@ -558,6 +590,16 @@
               </div>
             </div>
             <div class="chart-slot" id="chart-op-channel-stacked"></div>
+          </article>
+
+          <article class="card col-12">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="op-title-heatmap">Peta Risiko Kegagalan Pembayaran per Saluran &amp; Metode Bayar</h2>
+              </div>
+              <span class="card-badge pill-rose" id="op-heatmap-badge">Risiko Tertinggi: -</span>
+            </div>
+            <div class="chart-slot" id="chart-op-heatmap"></div>
           </article>
         </div>
       </main>
@@ -569,7 +611,6 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Total Returned Orders</span>
-                <span class="kpi-sub" id="pr-kpi-total-sub">Akumulasi pesanan retur</span>
               </div>
               <span class="kpi-icon-box icon-amber">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>
@@ -585,7 +626,6 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label" id="pr-kpi-avg-lbl">Average Returned Orders per Year</span>
-                <span class="kpi-sub">Rata-rata tahunan aktual</span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -600,8 +640,7 @@
           <article class="kpi-card">
             <div class="kpi-head">
               <div>
-                <span class="kpi-label">Top Return Category</span>
-                <span class="kpi-sub">Kontribusi retur tertinggi</span>
+                <span class="kpi-label">Top Return Category <span class="kpi-scope-tag" id="pr-kpi-top-cat-scope" title="Data produk retur berdimensi global (belum dipisah per Wilayah/Saluran/Segmen)" hidden>Global</span></span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/></svg>
@@ -616,8 +655,7 @@
           <article class="kpi-card">
             <div class="kpi-head">
               <div>
-                <span class="kpi-label">Most Common Return Reason</span>
-                <span class="kpi-sub">Penyebab utama pengembalian</span>
+                <span class="kpi-label">Most Common Return Reason <span class="kpi-scope-tag" id="pr-kpi-top-reason-scope" title="Data alasan retur produk berdimensi global (belum dipisah per Wilayah/Saluran/Segmen)" hidden>Global</span></span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h10M7 14h6"/></svg>
@@ -634,8 +672,7 @@
           <article class="card col-6">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Jumlah Pengembalian Berdasarkan Tahun</h2>
-                <p class="card-sub" id="pr-yearly-sub">Hanya pesanan berstatus Returned (rata-rata 1.892/tahun)</p>
+                <h2 class="card-title" id="pr-title-yearly">Jumlah Pesanan Retur Meningkat Bertahap Tiap Tahun</h2>
               </div>
               <span class="card-badge pill-sky" id="pr-yearly-badge">Avg: 1.892</span>
             </div>
@@ -645,8 +682,11 @@
           <article class="card col-6">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Pengembalian Berdasarkan Kategori Produk</h2>
-                <p class="card-sub">Proporsi kasus retur per kategori produk</p>
+                <h2 class="card-title" id="pr-title-category">Proporsi Unit Retur per Kategori Produk</h2>
+              </div>
+              <div class="card-actions">
+                <button type="button" id="pr-cat-back" class="btn-back-drill" hidden>← Kembali</button>
+                <span class="card-badge pill-cream" id="pr-cat-badge">Unit Retur</span>
               </div>
             </div>
             <div class="chart-slot" id="chart-pr-category"></div>
@@ -655,9 +695,9 @@
           <article class="card col-6">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Pengembalian Berdasarkan Subkategori Produk</h2>
-                <p class="card-sub">5 subkategori dengan jumlah pengembalian tertinggi</p>
+                <h2 class="card-title" id="pr-title-subcategory">5 Subkategori dengan Unit Retur Tertinggi</h2>
               </div>
+              <span class="card-badge pill-slate" id="pr-sub-badge">Top 5</span>
             </div>
             <div class="chart-slot" id="chart-pr-subcategory"></div>
           </article>
@@ -665,11 +705,44 @@
           <article class="card col-6">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Distribusi Alasan Pengembalian</h2>
-                <p class="card-sub">Alasan terverifikasi (tidak termasuk data &quot;No Return&quot;)</p>
+                <h2 class="card-title" id="pr-title-reason">Wrong Product Menjadi Pemicu Unit Retur Terbesar</h2>
               </div>
+              <span class="card-badge pill-slate" id="pr-reason-badge">Unit Retur</span>
             </div>
             <div class="chart-slot" id="chart-pr-reason"></div>
+          </article>
+
+          <!-- Tabel Diagnostik Retur: Subkategori & Kategori -->
+          <article class="card col-12" id="card-pr-detail">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="pr-title-table">Diagnostik Retur per Subkategori &amp; Kategori Produk</h2>
+              </div>
+              <span class="card-badge pill-slate" id="pr-table-badge">Semua Kategori • 2021–2025</span>
+            </div>
+            <div class="table-toolbar">
+              <div class="seg-toggle" role="tablist" aria-label="Mode Agregasi Diagnostik">
+                <button type="button" class="active" data-pr-mode="subcategory" role="tab" aria-selected="true">Detail Subkategori</button>
+                <button type="button" data-pr-mode="category" role="tab" aria-selected="false">Ringkasan Kategori</button>
+              </div>
+              <div class="table-toolbar-right">
+                <input type="search" id="pr-table-search" class="table-search" placeholder="Cari kategori, subkategori, alasan, atau pemasok..." aria-label="Cari diagnostik retur" />
+                <label class="pager-label">Baris:
+                  <select id="pr-page-size" class="pop-select select-inline">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="detail-table-wrap">
+              <table class="data-table" id="pr-detail-table">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="table-pager" id="pr-table-pager"></div>
           </article>
         </div>
       </main>
