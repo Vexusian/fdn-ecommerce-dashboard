@@ -46,9 +46,12 @@
     ops: [],
     sales: [],
     returns: [],
+    returnsSupplierBrand: [],
     suppliersBySub: new Map(),
     kpiRef: [],
-    kpiMap: new Map()
+    kpiMap: new Map(),
+    hasReturnDims: false,
+    hasReturnSupplierBrand: false
   };
 
   let loaded = false;
@@ -80,53 +83,25 @@
 
   async function init() {
     try {
-      const [ops, sales, returns, dimProducts, kpiRef] = await Promise.all([
-        d3.csv("data/processed/fact_order_operations.csv", d => ({
-          order_month: d.order_month,
-          year: d.order_month.slice(0, 4),
-          month: Number(d.order_month.slice(5, 7)),
-          region: d.region,
-          sales_channel: d.sales_channel,
-          payment_method: d.payment_method,
-          order_status: d.order_status,
-          payment_status: d.payment_status,
-          total_orders: +d.total_orders,
-          total_quantity: +d.total_quantity,
-          net_sales: +d.net_sales,
-          profit: +d.profit
-        })),
-        d3.csv("data/processed/fact_sales_monthly.csv", d => ({
-          order_month: d.order_month,
-          year: d.order_month.slice(0, 4),
-          month: Number(d.order_month.slice(5, 7)),
-          region: d.region,
-          customer_segment: d.customer_segment,
-          product_category: d.product_category,
-          sales_channel: d.sales_channel,
-          total_orders: +d.total_orders,
-          total_quantity: +d.total_quantity,
-          gross_sales: +d.gross_sales,
-          discount_amount: +d.discount_amount,
-          net_sales: +d.net_sales,
-          product_cost: +d.product_cost,
-          profit: +d.profit
-        })),
-        d3.csv("data/processed/fact_product_returns.csv", d => ({
-          year: String(d.order_year),
-          product_category: d.product_category,
-          product_subcategory: d.product_subcategory,
-          order_status: d.order_status,
-          return_reason: d.return_reason,
-          total_orders: +d.total_orders,
-          total_quantity: +d.total_quantity,
-          net_sales: +d.net_sales,
-          profit: +d.profit
-        })),
-        d3.csv("data/processed/dim_products.csv", d => ({
-          product_category: d.product_category,
-          product_subcategory: d.product_subcategory,
-          supplier: d.supplier
-        })),
+      const [
+        dimCustomers,
+        dimChannel,
+        dimDate,
+        dimProducts,
+        opsRaw,
+        salesRaw,
+        returnsRaw,
+        returnsSupBrandRaw,
+        kpiRef
+      ] = await Promise.all([
+        d3.csv("data/processed/dim_customers.csv"),
+        d3.csv("data/processed/dim_channel.csv"),
+        d3.csv("data/processed/dim_date.csv"),
+        d3.csv("data/processed/dim_products.csv"),
+        d3.csv("data/processed/fact_order_operations.csv"),
+        d3.csv("data/processed/fact_sales_monthly.csv"),
+        d3.csv("data/processed/fact_product_returns.csv"),
+        d3.csv("data/processed/fact_returns_supplier_brand.csv"),
         d3.csv("data/processed/kpi_summary.csv", d => ({
           kpi_id: d.kpi_id,
           kpi_name: d.kpi_name,
@@ -135,15 +110,123 @@
         }))
       ]);
 
+      const custMap = new Map(dimCustomers.map(d => [String(d.customer_key), {
+        region: d.region,
+        customer_segment: d.customer_segment
+      }]));
+      const chanMap = new Map(dimChannel.map(d => [String(d.channel_key), d.sales_channel]));
+      const dateMap = new Map(dimDate.map(d => [String(d.date_key), {
+        year_month: d.year_month,
+        year: String(d.year),
+        month: Number(d.month)
+      }]));
+      const catMap = new Map();
+      const subcatMap = new Map();
       const suppliersBySub = new Map();
       dimProducts.forEach(p => {
+        if (p.category_key) catMap.set(String(p.category_key), p.product_category);
+        if (p.subcat_key) {
+          subcatMap.set(String(p.subcat_key), {
+            product_category: p.product_category,
+            product_subcategory: p.product_subcategory
+          });
+        }
         const key = `${p.product_category}|||${p.product_subcategory}`;
         if (!suppliersBySub.has(key)) suppliersBySub.set(key, new Set());
         if (p.supplier) suppliersBySub.get(key).add(p.supplier);
       });
 
+      const ops = opsRaw.map(d => {
+        const dt = dateMap.get(String(d.date_key)) || {};
+        const orderMonth = d.order_month || dt.year_month || "";
+        return {
+          order_month: orderMonth,
+          year: dt.year || orderMonth.slice(0, 4),
+          month: dt.month || Number(orderMonth.slice(5, 7)),
+          region: d.region,
+          sales_channel: d.sales_channel || chanMap.get(String(d.channel_key)) || "",
+          payment_method: d.payment_method,
+          order_status: d.order_status,
+          payment_status: d.payment_status,
+          total_orders: +d.total_orders,
+          total_quantity: +d.total_quantity,
+          net_sales: +d.net_sales,
+          profit: +d.profit
+        };
+      });
+
+      const sales = salesRaw.map(d => {
+        const dt = dateMap.get(String(d.date_key)) || {};
+        const cust = custMap.get(String(d.customer_key)) || {};
+        const orderMonth = d.order_month || dt.year_month || "";
+        return {
+          order_month: orderMonth,
+          year: dt.year || orderMonth.slice(0, 4),
+          month: dt.month || Number(orderMonth.slice(5, 7)),
+          region: d.region || cust.region || "",
+          customer_segment: d.customer_segment || cust.customer_segment || "",
+          product_category: d.product_category || catMap.get(String(d.category_key)) || "",
+          sales_channel: d.sales_channel || chanMap.get(String(d.channel_key)) || "",
+          total_orders: +d.total_orders,
+          total_quantity: +d.total_quantity,
+          gross_sales: +d.gross_sales,
+          discount_amount: +d.discount_amount,
+          net_sales: +d.net_sales,
+          product_cost: +d.product_cost,
+          profit: +d.profit
+        };
+      });
+
+      const returns = returnsRaw.map(d => {
+        const dt = dateMap.get(String(d.date_key)) || {};
+        const cust = custMap.get(String(d.customer_key)) || {};
+        const sub = subcatMap.get(String(d.subcat_key)) || {};
+        const isRet = d.is_returned !== undefined ? String(d.is_returned) === "1" : d.order_status === "Returned";
+        return {
+          year: dt.year || String(d.order_year || ""),
+          region: d.region || cust.region || null,
+          sales_channel: d.sales_channel || chanMap.get(String(d.channel_key)) || null,
+          customer_segment: d.customer_segment || cust.customer_segment || null,
+          product_category: d.product_category || sub.product_category || "",
+          product_subcategory: d.product_subcategory || sub.product_subcategory || "",
+          order_status: isRet ? "Returned" : "Non-Returned",
+          return_reason: d.return_reason,
+          total_orders: +d.total_orders,
+          total_quantity: +d.total_quantity,
+          net_sales: +d.net_sales
+        };
+      });
+
+      const returnsSupplierBrand = returnsSupBrandRaw.map(d => {
+        const dt = dateMap.get(String(d.date_key)) || {};
+        const cust = custMap.get(String(d.customer_key)) || {};
+        return {
+          year: dt.year || String(d.order_year || ""),
+          region: cust.region || null,
+          sales_channel: chanMap.get(String(d.channel_key)) || null,
+          customer_segment: cust.customer_segment || null,
+          brand: d.brand,
+          supplier: d.supplier,
+          total_orders: +d.total_orders,
+          total_quantity: +d.total_quantity,
+          net_sales: +d.net_sales
+        };
+      });
+
       const kpiMap = new Map(kpiRef.map(d => [d.kpi_id, d]));
-      raw = { ops, sales, returns, suppliersBySub, kpiRef, kpiMap };
+      const hasReturnDims = returns.some(d => d.region && d.sales_channel && d.customer_segment);
+      const hasReturnSupplierBrand = returnsSupplierBrand.length > 0;
+      raw = {
+        ops,
+        sales,
+        returns,
+        returnsSupplierBrand,
+        suppliersBySub,
+        kpiRef,
+        kpiMap,
+        hasReturnDims,
+        hasReturnSupplierBrand
+      };
       loaded = true;
       document.getElementById("loading-banner").hidden = true;
       populateFilterDropdowns();
@@ -513,6 +596,11 @@
     return raw.returns.filter(d => {
       if (returnedOnly && (d.order_status !== "Returned" || d.return_reason === "No Return")) return false;
       if (yrs && !yrs.has(d.year)) return false;
+      if (raw.hasReturnDims) {
+        if (!ignore.region && state.region !== "all" && d.region !== state.region) return false;
+        if (!ignore.channel && state.salesChannel !== "all" && d.sales_channel !== state.salesChannel) return false;
+        if (!ignore.segment && state.customerSegment !== "all" && d.customer_segment !== state.customerSegment) return false;
+      }
       if (!ignore.category && state.selectedCategory && d.product_category !== state.selectedCategory) return false;
       if (!ignore.sub && state.selectedSubcategory && d.product_subcategory !== state.selectedSubcategory) return false;
       if (!ignore.reason && state.selectedReturnReason && d.return_reason !== state.selectedReturnReason) return false;
@@ -661,6 +749,7 @@
 
     const compRows = ops.filter(d => d.order_status === "Completed");
     const compOrders = d3.sum(compRows, d => d.total_orders);
+    const compQty = d3.sum(compRows, d => d.total_quantity);
     const compProfit = d3.sum(compRows, d => d.profit);
 
     const retOrders = d3.sum(ops.filter(d => d.order_status === "Returned"), d => d.total_orders);
@@ -669,7 +758,7 @@
 
     const avgProfitAll = totalOrders > 0 ? Math.round(totalProfit / totalOrders) : 0;
     const avgProfitComp = compOrders > 0 ? Math.round(compProfit / compOrders) : 0;
-    const marginPerUnit = totalQty > 0 ? Math.round(totalProfit / totalQty) : 0;
+    const marginPerUnit = compQty > 0 ? Math.round(compProfit / compQty) : 0;
     const retPerYear = Math.round(retOrders / yearsFactor);
     const cancPerYear = Math.round(cancOrders / yearsFactor);
     const failPerYear = Math.round(failOrders / yearsFactor);
@@ -700,7 +789,7 @@
     setText("ov-kpi-2", `$${C.fmtInt(marginPerUnit)}`);
     const pill2 = document.getElementById("ov-kpi-2-pill");
     pill2.textContent = diff2 >= 0 ? `+$${C.fmtInt(diff2)}` : `-$${C.fmtInt(Math.abs(diff2))}`;
-    pill2.title = `Aktual $${C.fmtInt(marginPerUnit)} vs Target ≥ $${C.fmtInt(t2)} (Baseline kpi_summary.csv: $${C.fmtInt(getKpiBaseline("KPI_2", 98))}/unit)`;
+    pill2.title = `KPI 2 (Completed: ${C.fmtInt(compQty)} unit) • Aktual $${C.fmtInt(marginPerUnit)} vs Target ≥ $${C.fmtInt(t2)} (Baseline kpi_summary.csv: $${C.fmtInt(getKpiBaseline("KPI_2", 92))}/unit)`;
     pill2.className = `kpi-pill ${diff2 >= 0 ? "pill-mint" : "pill-amber"}`;
     C.renderKpiBullet("#ov-kpi-2-bullet", { actual: marginPerUnit, targetVal: t2, maxVal: Math.max(t2 * 1.35, marginPerUnit * 1.15), unitFmt: v => `$${C.fmtInt(v)}/unit` });
 
@@ -1383,6 +1472,7 @@
     const topCat = catRoll[0] || { label: "-", pct: 0, value: 0 };
     const topReason = reasonRoll[0] || { label: "-", pct: 0, value: 0 };
     const hasNonGlobalFilter = state.region !== "all" || state.salesChannel !== "all" || state.customerSegment !== "all";
+    const showGlobalWarning = !raw.hasReturnDims && hasNonGlobalFilter;
 
     setText("pr-kpi-total", C.fmtInt(totalRetOrders));
     setText("pr-kpi-rate", `${C.fmtPct(retRatePct)} Rate`);
@@ -1393,18 +1483,18 @@
 
     setText("pr-kpi-top-cat", topCat.label);
     setText("pr-kpi-top-cat-pct", C.fmtPct(topCat.pct));
-    document.getElementById("pr-kpi-top-cat-scope").hidden = !hasNonGlobalFilter;
+    document.getElementById("pr-kpi-top-cat-scope").hidden = !showGlobalWarning;
 
     setText("pr-kpi-top-reason", topReason.label);
     setText("pr-kpi-top-reason-pct", C.fmtPct(topReason.pct));
-    document.getElementById("pr-kpi-top-reason-scope").hidden = !hasNonGlobalFilter;
+    document.getElementById("pr-kpi-top-reason-scope").hidden = !showGlobalWarning;
 
-    // Pilihan 3A: badge kecil Global + tooltip muncul HANYA saat filter Wilayah/Saluran/Segmen aktif
+    // Pilihan 3A: badge kecil Global + tooltip muncul HANYA saat filter Wilayah/Saluran/Segmen aktif & CSV belum punya dimensi tsb
     const catBadgeEl = document.getElementById("pr-cat-badge");
     const subBadgeEl = document.getElementById("pr-sub-badge");
     const reasonBadgeEl = document.getElementById("pr-reason-badge");
     const globalTip = "Data produk & alasan retur berdimensi global (belum dipisah per Wilayah/Saluran/Segmen).";
-    if (hasNonGlobalFilter) {
+    if (showGlobalWarning) {
       catBadgeEl.textContent = "Global";
       catBadgeEl.title = globalTip;
       catBadgeEl.className = "card-badge pill-amber";
@@ -1562,7 +1652,80 @@
       onClick: toggleReturnReason
     });
 
-    // 5. Tabel Diagnostik Retur (dari fact_product_returns.csv + dim_products.csv)
+    // 5. Top Pemasok (Supplier) & Merek (Brand) Retur (B5 P2)
+    const yrsSup = getCoveredYearsSet();
+    const retForSupBrand = raw.returnsSupplierBrand.filter(d => {
+      if (yrsSup && !yrsSup.has(d.year)) return false;
+      if (state.region !== "all" && d.region !== state.region) return false;
+      if (state.salesChannel !== "all" && d.sales_channel !== state.salesChannel) return false;
+      if (state.customerSegment !== "all" && d.customer_segment !== state.customerSegment) return false;
+      return true;
+    });
+    if (raw.hasReturnSupplierBrand) {
+      const supRoll = d3.rollups(
+        retForSupBrand.filter(d => d.supplier),
+        v => ({ qty: d3.sum(v, d => d.total_quantity), net: d3.sum(v, d => d.net_sales) }),
+        d => d.supplier
+      ).map(([key, vals]) => ({
+        key,
+        label: key,
+        value: vals.qty,
+        extraRows: [{ label: "Nilai Retur", value: C.fmtMoneyCompact(vals.net) }]
+      })).sort((a, b) => b.value - a.value).slice(0, 5);
+      const supTot = d3.sum(retForSupBrand, d => d.total_quantity) || 1;
+      supRoll.forEach(d => { d.pct = (d.value / supTot) * 100; });
+
+      setText("pr-title-supplier", supRoll.length
+        ? `${supRoll[0].label} Paling Banyak Diretur (${C.fmtInt(supRoll[0].value)} Unit)`
+        : "Tidak Ada Data Pemasok Retur");
+      setText("pr-supplier-badge", `Top ${supRoll.length}`);
+
+      C.renderTrackBars("#chart-pr-supplier", supRoll, {
+        leftMargin: 138,
+        rightMargin: 82,
+        rowH: 34,
+        metricLabel: "Unit Retur",
+        valueFmt: C.fmtInt,
+        rightFmt: d => `${C.fmtInt(d.value)} (${C.fmtPct(d.pct)})`
+      });
+
+      const brandRoll = d3.rollups(
+        retForSupBrand.filter(d => d.brand),
+        v => ({ qty: d3.sum(v, d => d.total_quantity), net: d3.sum(v, d => d.net_sales) }),
+        d => d.brand
+      ).map(([key, vals]) => ({
+        key,
+        label: key,
+        value: vals.qty,
+        extraRows: [{ label: "Nilai Retur", value: C.fmtMoneyCompact(vals.net) }]
+      })).sort((a, b) => b.value - a.value).slice(0, 5);
+      const brandTot = d3.sum(retForSupBrand, d => d.total_quantity) || 1;
+      brandRoll.forEach(d => { d.pct = (d.value / brandTot) * 100; });
+
+      setText("pr-title-brand", brandRoll.length
+        ? `Merek ${brandRoll[0].label} Mencatat Retur Tertinggi (${C.fmtInt(brandRoll[0].value)} Unit)`
+        : "Tidak Ada Data Merek Retur");
+      setText("pr-brand-badge", `Top ${brandRoll.length}`);
+
+      C.renderTrackBars("#chart-pr-brand", brandRoll, {
+        leftMargin: 138,
+        rightMargin: 82,
+        rowH: 34,
+        metricLabel: "Unit Retur",
+        valueFmt: C.fmtInt,
+        rightFmt: d => `${C.fmtInt(d.value)} (${C.fmtPct(d.pct)})`
+      });
+    } else {
+      const pendingMsg = `<div class="chart-empty">Kolom <code>supplier</code> &amp; <code>brand</code> belum ada di <code>fact_product_returns.csv</code>. Jalankan ulang ETL (<code>etl/03_star_schema_export.py</code>) dengan dataset <code>data/raw/</code>.</div>`;
+      setText("pr-title-supplier", "Top Pemasok (Supplier) dengan Unit Retur Tertinggi");
+      setText("pr-supplier-badge", "Perlu Re-run ETL");
+      document.getElementById("chart-pr-supplier").innerHTML = pendingMsg;
+      setText("pr-title-brand", "Top Merek (Brand) dengan Unit Retur Tertinggi");
+      setText("pr-brand-badge", "Perlu Re-run ETL");
+      document.getElementById("chart-pr-brand").innerHTML = pendingMsg;
+    }
+
+    // 6. Tabel Diagnostik Retur (dari fact_product_returns.csv + dim_products.csv)
     renderReturnsDiagnosticTable();
   }
 

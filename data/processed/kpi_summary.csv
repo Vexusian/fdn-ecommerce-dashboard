@@ -1,7 +1,11 @@
 kpi_id,kpi_name,value,unit
-KPI_1,Rata-rata Profit per Order (Completed),526,USD
-KPI_1_ALL,Rata-rata Profit per Order (All - Referensi),551,USD
-KPI_2,Margin Profit per Unit,98,USD/unit
-KPI_3,Rata-rata Order Returned per Tahun,1892,orders/year
-KPI_4,Rata-rata Order Cancelled per Tahun,1680,orders/year
-KPI_5,Rata-rata Payment Failed per Tahun,2086,orders/year
+KPI_1,Rata-rata Profit per Order (Completed),526.0,USD
+KPI_1_ALL,Rata-rata Profit per Order (All - Referensi),551.0,USD
+KPI_2,Margin Profit per Unit (Completed),92.0,USD/unit
+KPI_2_ALL,Margin Profit per Unit (All - Referensi),98.0,USD/unit
+KPI_3,Rata-rata Order Returned per Tahun,1892.0,orders/year
+KPI_3_PCT,Tingkat Pengembalian Barang (Return Rate),6.85,%
+KPI_4,Rata-rata Order Cancelled per Tahun,1680.0,orders/year
+KPI_4_PCT,Tingkat Pembatalan Pesanan (Cancellation Rate),6.08,%
+KPI_5,Rata-rata Payment Failed per Tahun,2086.0,orders/year
+KPI_5_PCT,Tingkat Kegagalan Pembayaran (Payment Failure Rate),7.55,%
