@@ -36,8 +36,14 @@
     selectedOrderStatus: null,
     selectedPaymentStatus: null,
     selectedReturnReason: null,
+    selectedSupplier: null,
+    selectedBrand: null,
     drillOtherOv: false,
     drillOtherPr: false,
+    ovChannelMetric: "net",
+    spCategoryRank: "top",
+    spSegmentMetric: "net",
+    prBarMode: "subcategory",
     spTable: { search: "", sortCol: "net_sales", sortDir: "desc", page: 1, pageSize: 10 },
     prTable: { mode: "subcategory", search: "", sortCol: "returned_qty", sortDir: "desc", page: 1, pageSize: 10 }
   };
@@ -48,10 +54,15 @@
     returns: [],
     returnsSupplierBrand: [],
     suppliersBySub: new Map(),
+    subcatsBySupplier: new Map(),
+    subcatsByBrand: new Map(),
     kpiRef: [],
     kpiMap: new Map(),
     hasReturnDims: false,
-    hasReturnSupplierBrand: false
+    hasReturnSupplierBrand: false,
+    returnsLoaded: false,
+    returnsPromise: null,
+    maps: null
   };
 
   let loaded = false;
@@ -90,8 +101,6 @@
         dimProducts,
         opsRaw,
         salesRaw,
-        returnsRaw,
-        returnsSupBrandRaw,
         kpiRef
       ] = await Promise.all([
         d3.csv("data/processed/dim_customers.csv"),
@@ -100,8 +109,6 @@
         d3.csv("data/processed/dim_products.csv"),
         d3.csv("data/processed/fact_order_operations.csv"),
         d3.csv("data/processed/fact_sales_monthly.csv"),
-        d3.csv("data/processed/fact_product_returns.csv"),
-        d3.csv("data/processed/fact_returns_supplier_brand.csv"),
         d3.csv("data/processed/kpi_summary.csv", d => ({
           kpi_id: d.kpi_id,
           kpi_name: d.kpi_name,
@@ -123,6 +130,8 @@
       const catMap = new Map();
       const subcatMap = new Map();
       const suppliersBySub = new Map();
+      const subcatsBySupplier = new Map();
+      const subcatsByBrand = new Map();
       dimProducts.forEach(p => {
         if (p.category_key) catMap.set(String(p.category_key), p.product_category);
         if (p.subcat_key) {
@@ -133,7 +142,15 @@
         }
         const key = `${p.product_category}|||${p.product_subcategory}`;
         if (!suppliersBySub.has(key)) suppliersBySub.set(key, new Set());
-        if (p.supplier) suppliersBySub.get(key).add(p.supplier);
+        if (p.supplier) {
+          suppliersBySub.get(key).add(p.supplier);
+          if (!subcatsBySupplier.has(p.supplier)) subcatsBySupplier.set(p.supplier, new Set());
+          subcatsBySupplier.get(p.supplier).add(key);
+        }
+        if (p.brand) {
+          if (!subcatsByBrand.has(p.brand)) subcatsByBrand.set(p.brand, new Set());
+          subcatsByBrand.get(p.brand).add(key);
+        }
       });
 
       const ops = opsRaw.map(d => {
@@ -177,6 +194,52 @@
         };
       });
 
+      const kpiMap = new Map(kpiRef.map(d => [d.kpi_id, d]));
+      raw = {
+        ops,
+        sales,
+        returns: [],
+        returnsSupplierBrand: [],
+        suppliersBySub,
+        subcatsBySupplier,
+        subcatsByBrand,
+        kpiRef,
+        kpiMap,
+        hasReturnDims: false,
+        hasReturnSupplierBrand: false,
+        returnsLoaded: false,
+        returnsPromise: null,
+        maps: { custMap, chanMap, dateMap, subcatMap }
+      };
+      loaded = true;
+      document.getElementById("loading-banner").hidden = true;
+      populateFilterDropdowns();
+      bindEvents();
+      renderDashboard();
+
+      // Prefetch tabel retur di latar belakang setelah tampilan awal tampil
+      setTimeout(() => {
+        ensureReturnsLoaded().catch(err => console.warn("Prefetch data retur tertunda:", err));
+      }, 350);
+    } catch (err) {
+      console.error("Gagal memuat CSV dari data/processed/:", err);
+      const banner = document.getElementById("loading-banner");
+      banner.textContent = "Gagal memuat CSV dari data/processed/. Jalankan lewat server HTTP lokal (bukan file://).";
+      banner.style.color = "#991b1b";
+    }
+  }
+
+  async function ensureReturnsLoaded() {
+    if (raw.returnsLoaded) return;
+    if (raw.returnsPromise) return raw.returnsPromise;
+
+    raw.returnsPromise = (async () => {
+      const [returnsRaw, returnsSupBrandRaw] = await Promise.all([
+        d3.csv("data/processed/fact_product_returns.csv"),
+        d3.csv("data/processed/fact_returns_supplier_brand.csv")
+      ]);
+      const { custMap, chanMap, dateMap, subcatMap } = raw.maps;
+
       const returns = returnsRaw.map(d => {
         const dt = dateMap.get(String(d.date_key)) || {};
         const cust = custMap.get(String(d.customer_key)) || {};
@@ -213,31 +276,17 @@
         };
       });
 
-      const kpiMap = new Map(kpiRef.map(d => [d.kpi_id, d]));
-      const hasReturnDims = returns.some(d => d.region && d.sales_channel && d.customer_segment);
-      const hasReturnSupplierBrand = returnsSupplierBrand.length > 0;
-      raw = {
-        ops,
-        sales,
-        returns,
-        returnsSupplierBrand,
-        suppliersBySub,
-        kpiRef,
-        kpiMap,
-        hasReturnDims,
-        hasReturnSupplierBrand
-      };
-      loaded = true;
-      document.getElementById("loading-banner").hidden = true;
-      populateFilterDropdowns();
-      bindEvents();
-      renderDashboard();
-    } catch (err) {
-      console.error("Gagal memuat CSV dari data/processed/:", err);
-      const banner = document.getElementById("loading-banner");
-      banner.textContent = "Gagal memuat CSV dari data/processed/. Jalankan lewat server HTTP lokal (bukan file://).";
-      banner.style.color = "#991b1b";
-    }
+      raw.returns = returns;
+      raw.returnsSupplierBrand = returnsSupplierBrand;
+      raw.hasReturnDims = returns.some(d => d.region && d.sales_channel && d.customer_segment);
+      raw.hasReturnSupplierBrand = returnsSupplierBrand.length > 0;
+      raw.returnsLoaded = true;
+    })().catch(err => {
+      raw.returnsPromise = null;
+      throw err;
+    });
+
+    return raw.returnsPromise;
   }
 
   function populateFilterDropdowns() {
@@ -283,6 +332,8 @@
       Boolean(state.selectedOrderStatus) ||
       Boolean(state.selectedPaymentStatus) ||
       Boolean(state.selectedReturnReason) ||
+      Boolean(state.selectedSupplier) ||
+      Boolean(state.selectedBrand) ||
       state.drillOtherOv ||
       state.drillOtherPr
     );
@@ -297,8 +348,9 @@
     badge.hidden = cnt === 0;
     badge.textContent = String(cnt);
 
-    const resetBtn = document.getElementById("btn-reset");
-    if (resetBtn) resetBtn.disabled = !hasAnyActiveFilter();
+    const hasActive = hasAnyActiveFilter();
+    const resetTopBtn = document.getElementById("btn-reset-top");
+    if (resetTopBtn) resetTopBtn.disabled = !hasActive;
   }
 
   function resetAllFilters() {
@@ -313,6 +365,8 @@
     state.selectedOrderStatus = null;
     state.selectedPaymentStatus = null;
     state.selectedReturnReason = null;
+    state.selectedSupplier = null;
+    state.selectedBrand = null;
     state.drillOtherOv = false;
     state.drillOtherPr = false;
     state.spTable.page = 1;
@@ -378,9 +432,65 @@
       renderDashboard();
     });
 
-    document.getElementById("btn-reset").addEventListener("click", () => {
+    document.getElementById("btn-reset-top").addEventListener("click", () => {
       resetAllFilters();
       togglePopover(false);
+    });
+
+    document.querySelectorAll("[data-pr-bar-mode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const next = btn.dataset.prBarMode;
+        if (state.prBarMode === next) return;
+        state.prBarMode = next;
+        document.querySelectorAll("[data-pr-bar-mode]").forEach(b => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        renderDashboard();
+      });
+    });
+
+    document.querySelectorAll("[data-ov-ch-metric]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const next = btn.dataset.ovChMetric;
+        if (state.ovChannelMetric === next) return;
+        state.ovChannelMetric = next;
+        document.querySelectorAll("[data-ov-ch-metric]").forEach(b => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        renderDashboard();
+      });
+    });
+
+    document.querySelectorAll("[data-sp-cat-rank]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const next = btn.dataset.spCatRank;
+        if (state.spCategoryRank === next) return;
+        state.spCategoryRank = next;
+        document.querySelectorAll("[data-sp-cat-rank]").forEach(b => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        renderDashboard();
+      });
+    });
+
+    document.querySelectorAll("[data-sp-seg-metric]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const next = btn.dataset.spSegMetric;
+        if (state.spSegmentMetric === next) return;
+        state.spSegmentMetric = next;
+        document.querySelectorAll("[data-sp-seg-metric]").forEach(b => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        renderDashboard();
+      });
     });
 
     document.getElementById("ov-cat-back").addEventListener("click", () => {
@@ -418,7 +528,9 @@
       renderDashboard();
     });
     document.querySelectorAll("#sp-detail-table thead th.sort-th").forEach(th => {
-      th.addEventListener("click", () => {
+      th.setAttribute("tabindex", "0");
+      th.setAttribute("role", "button");
+      const doSort = () => {
         const col = th.dataset.sort;
         if (state.spTable.sortCol === col) {
           state.spTable.sortDir = state.spTable.sortDir === "desc" ? "asc" : "desc";
@@ -428,6 +540,13 @@
         }
         state.spTable.page = 1;
         renderSalesDetailTable();
+      };
+      th.addEventListener("click", doSort);
+      th.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          doSort();
+        }
       });
     });
 
@@ -524,6 +643,12 @@
     if (state.selectedReturnReason) {
       chips.push({ label: `Alasan Retur: ${state.selectedReturnReason}`, clear: () => { state.selectedReturnReason = null; } });
     }
+    if (state.selectedSupplier) {
+      chips.push({ label: `Pemasok: ${state.selectedSupplier}`, clear: () => { state.selectedSupplier = null; } });
+    }
+    if (state.selectedBrand) {
+      chips.push({ label: `Merek: ${state.selectedBrand}`, clear: () => { state.selectedBrand = null; } });
+    }
 
     if (!chips.length) {
       box.hidden = true;
@@ -593,6 +718,8 @@
 
   function filterReturns(returnedOnly = true, ignore = {}) {
     const yrs = getCoveredYearsSet();
+    const supSubs = (!ignore.supplier && state.selectedSupplier) ? raw.subcatsBySupplier.get(state.selectedSupplier) : null;
+    const brandSubs = (!ignore.brand && state.selectedBrand) ? raw.subcatsByBrand.get(state.selectedBrand) : null;
     return raw.returns.filter(d => {
       if (returnedOnly && (d.order_status !== "Returned" || d.return_reason === "No Return")) return false;
       if (yrs && !yrs.has(d.year)) return false;
@@ -604,6 +731,8 @@
       if (!ignore.category && state.selectedCategory && d.product_category !== state.selectedCategory) return false;
       if (!ignore.sub && state.selectedSubcategory && d.product_subcategory !== state.selectedSubcategory) return false;
       if (!ignore.reason && state.selectedReturnReason && d.return_reason !== state.selectedReturnReason) return false;
+      if (supSubs && !supSubs.has(`${d.product_category}|||${d.product_subcategory}`)) return false;
+      if (brandSubs && !brandSubs.has(`${d.product_category}|||${d.product_subcategory}`)) return false;
       return true;
     });
   }
@@ -718,6 +847,20 @@
     renderDashboard();
   }
 
+  function toggleSupplier(sup) {
+    if (!sup) return;
+    state.selectedSupplier = state.selectedSupplier === sup ? null : sup;
+    state.prTable.page = 1;
+    renderDashboard();
+  }
+
+  function toggleBrand(br) {
+    if (!br) return;
+    state.selectedBrand = state.selectedBrand === br ? null : br;
+    state.prTable.page = 1;
+    renderDashboard();
+  }
+
   function renderDashboard() {
     if (!loaded) return;
     updateHeaderMeta();
@@ -732,7 +875,26 @@
     if (state.activePage === "overview") renderOverviewPage();
     else if (state.activePage === "sales") renderSalesPage();
     else if (state.activePage === "orders") renderOrdersPage();
-    else if (state.activePage === "returns") renderReturnsPage();
+    else if (state.activePage === "returns") {
+      if (!raw.returnsLoaded) {
+        const banner = document.getElementById("loading-banner");
+        banner.textContent = "Memuat rincian data pengembalian produk...";
+        banner.style.color = "";
+        banner.hidden = false;
+        ensureReturnsLoaded()
+          .then(() => {
+            banner.hidden = true;
+            if (state.activePage === "returns") renderReturnsPage();
+          })
+          .catch(err => {
+            console.error("Gagal memuat CSV retur:", err);
+            banner.textContent = "Gagal memuat data pengembalian produk dari data/processed/.";
+            banner.style.color = "#991b1b";
+          });
+      } else {
+        renderReturnsPage();
+      }
+    }
   }
 
   // ==================== PAGE 1: OVERVIEW ====================
@@ -759,6 +921,7 @@
     const avgProfitAll = totalOrders > 0 ? Math.round(totalProfit / totalOrders) : 0;
     const avgProfitComp = compOrders > 0 ? Math.round(compProfit / compOrders) : 0;
     const marginPerUnit = compQty > 0 ? Math.round(compProfit / compQty) : 0;
+    const marginPerUnitAll = totalQty > 0 ? Math.round(totalProfit / totalQty) : 0;
     const retPerYear = Math.round(retOrders / yearsFactor);
     const cancPerYear = Math.round(cancOrders / yearsFactor);
     const failPerYear = Math.round(failOrders / yearsFactor);
@@ -769,12 +932,11 @@
     const t4 = KPI_TARGETS.KPI_4;
     const t5 = KPI_TARGETS.KPI_5;
 
-    const compPct = totalOrders > 0 ? (compOrders / totalOrders) * 100 : 0;
     const diff1 = avgProfitComp - t1;
     setText("ov-kpi-1", `$${C.fmtInt(avgProfitComp)}`);
     setText("ov-kpi-1-sub", `Target ≥ $${C.fmtInt(t1)}`);
     const pill1 = document.getElementById("ov-kpi-1-pill");
-    pill1.textContent = diff1 >= 0 ? `+$${C.fmtInt(diff1)}` : `-$${C.fmtInt(Math.abs(diff1))}`;
+    pill1.textContent = diff1 >= 0 ? `✓ +$${C.fmtInt(diff1)}` : `▼ -$${C.fmtInt(Math.abs(diff1))}`;
     pill1.title = `KPI 1 (Completed: ${C.fmtInt(compOrders)} pesanan) • Aktual $${C.fmtInt(avgProfitComp)} vs Target ≥ $${C.fmtInt(t1)} (Baseline kpi_summary.csv: $${C.fmtInt(getKpiBaseline("KPI_1", 526))})`;
     pill1.className = `kpi-pill ${diff1 >= 0 ? "pill-mint" : "pill-amber"}`;
     C.renderKpiBullet("#ov-kpi-1-bullet", { actual: avgProfitComp, targetVal: t1, maxVal: Math.max(t1 * 1.35, avgProfitComp * 1.15), unitFmt: v => `$${C.fmtInt(v)}` });
@@ -787,40 +949,55 @@
 
     const diff2 = marginPerUnit - t2;
     setText("ov-kpi-2", `$${C.fmtInt(marginPerUnit)}`);
+    setText("ov-kpi-2-sub", `Completed • Target ≥ $${C.fmtInt(t2)}/unit`);
     const pill2 = document.getElementById("ov-kpi-2-pill");
-    pill2.textContent = diff2 >= 0 ? `+$${C.fmtInt(diff2)}` : `-$${C.fmtInt(Math.abs(diff2))}`;
-    pill2.title = `KPI 2 (Completed: ${C.fmtInt(compQty)} unit) • Aktual $${C.fmtInt(marginPerUnit)} vs Target ≥ $${C.fmtInt(t2)} (Baseline kpi_summary.csv: $${C.fmtInt(getKpiBaseline("KPI_2", 92))}/unit)`;
+    pill2.textContent = diff2 >= 0 ? `✓ +$${C.fmtInt(diff2)}` : `▼ -$${C.fmtInt(Math.abs(diff2))}`;
+    pill2.title = `KPI 2 (Completed: ${C.fmtInt(compQty)} unit) • Aktual $${C.fmtInt(marginPerUnit)} vs Target ≥ $${C.fmtInt(t2)} (Ref. All Status: $${C.fmtInt(marginPerUnitAll)}/unit; Baseline Tugas 1: $${C.fmtInt(getKpiBaseline("KPI_2_ALL", 98))}/unit)`;
     pill2.className = `kpi-pill ${diff2 >= 0 ? "pill-mint" : "pill-amber"}`;
     C.renderKpiBullet("#ov-kpi-2-bullet", { actual: marginPerUnit, targetVal: t2, maxVal: Math.max(t2 * 1.35, marginPerUnit * 1.15), unitFmt: v => `$${C.fmtInt(v)}/unit` });
 
-    const periodLbl = state.brushRange ? "per Tahun (Brush)" : (state.year === "all" ? "per Year" : `(${state.year})`);
-    setText("ov-kpi-3-lbl", `Average Returned Orders ${periodLbl}`);
-    setText("ov-kpi-4-lbl", `Average Cancelled Orders ${periodLbl}`);
-    setText("ov-kpi-5-lbl", `Average Payment Failed ${periodLbl}`);
+    const isBrush = Boolean(state.brushRange);
+    const isSingleYear = !isBrush && state.year !== "all";
+    if (isBrush) {
+      setText("ov-kpi-3-lbl", "Returned Orders / Thn (Brush)");
+      setText("ov-kpi-4-lbl", "Cancelled Orders / Thn (Brush)");
+      setText("ov-kpi-5-lbl", "Payment Failed / Thn (Brush)");
+    } else if (isSingleYear) {
+      setText("ov-kpi-3-lbl", `Total Returned Orders (${state.year})`);
+      setText("ov-kpi-4-lbl", `Total Cancelled Orders (${state.year})`);
+      setText("ov-kpi-5-lbl", `Total Payment Failed (${state.year})`);
+    } else {
+      setText("ov-kpi-3-lbl", "Average Returned Orders per Year");
+      setText("ov-kpi-4-lbl", "Average Cancelled Orders per Year");
+      setText("ov-kpi-5-lbl", "Average Payment Failed per Year");
+    }
 
     const retPct = totalOrders > 0 ? (retOrders / totalOrders) * 100 : 0;
-    setText("ov-kpi-3", C.fmtInt(retPerYear));
+    const retValShown = isSingleYear ? retOrders : retPerYear;
+    setText("ov-kpi-3", C.fmtInt(retValShown));
     const pill3 = document.getElementById("ov-kpi-3-pill");
-    pill3.textContent = C.fmtPct(retPct);
-    pill3.title = `Aktual ${C.fmtInt(retPerYear)}/thn vs Target ≤ ${C.fmtInt(t3)}/thn (Baseline kpi_summary.csv: ${C.fmtInt(getKpiBaseline("KPI_3", 1892))}/thn)`;
-    pill3.className = `kpi-pill ${retPerYear <= t3 ? "pill-mint" : "pill-amber"}`;
-    C.renderKpiBullet("#ov-kpi-3-bullet", { actual: retPerYear, targetVal: t3, maxVal: Math.max(t3 * 1.4, retPerYear * 1.15), lowerIsBetter: true, unitFmt: v => `${C.fmtInt(v)}/thn` });
+    pill3.textContent = `${retValShown <= t3 ? "✓" : "▲"} ${C.fmtPct(retPct)}`;
+    pill3.title = `Laju ${C.fmtInt(retPerYear)}/thn (Total periode: ${C.fmtInt(retOrders)} pesanan) vs Target ≤ ${C.fmtInt(t3)}/thn (Baseline kpi_summary.csv: ${C.fmtInt(getKpiBaseline("KPI_3", 1892))}/thn)`;
+    pill3.className = `kpi-pill ${retValShown <= t3 ? "pill-mint" : "pill-amber"}`;
+    C.renderKpiBullet("#ov-kpi-3-bullet", { actual: retValShown, targetVal: t3, maxVal: Math.max(t3 * 1.4, retValShown * 1.15), lowerIsBetter: true, unitFmt: v => `${C.fmtInt(v)}/thn` });
 
     const cancPct = totalOrders > 0 ? (cancOrders / totalOrders) * 100 : 0;
-    setText("ov-kpi-4", C.fmtInt(cancPerYear));
+    const cancValShown = isSingleYear ? cancOrders : cancPerYear;
+    setText("ov-kpi-4", C.fmtInt(cancValShown));
     const pill4 = document.getElementById("ov-kpi-4-pill");
-    pill4.textContent = C.fmtPct(cancPct);
-    pill4.title = `Aktual ${C.fmtInt(cancPerYear)}/thn vs Target ≤ ${C.fmtInt(t4)}/thn (Baseline kpi_summary.csv: ${C.fmtInt(getKpiBaseline("KPI_4", 1680))}/thn)`;
-    pill4.className = `kpi-pill ${cancPerYear <= t4 ? "pill-mint" : "pill-sky"}`;
-    C.renderKpiBullet("#ov-kpi-4-bullet", { actual: cancPerYear, targetVal: t4, maxVal: Math.max(t4 * 1.4, cancPerYear * 1.15), lowerIsBetter: true, unitFmt: v => `${C.fmtInt(v)}/thn` });
+    pill4.textContent = `${cancValShown <= t4 ? "✓" : "▲"} ${C.fmtPct(cancPct)}`;
+    pill4.title = `Laju ${C.fmtInt(cancPerYear)}/thn (Total periode: ${C.fmtInt(cancOrders)} pesanan) vs Target ≤ ${C.fmtInt(t4)}/thn (Baseline kpi_summary.csv: ${C.fmtInt(getKpiBaseline("KPI_4", 1680))}/thn)`;
+    pill4.className = `kpi-pill ${cancValShown <= t4 ? "pill-mint" : "pill-sky"}`;
+    C.renderKpiBullet("#ov-kpi-4-bullet", { actual: cancValShown, targetVal: t4, maxVal: Math.max(t4 * 1.4, cancValShown * 1.15), lowerIsBetter: true, unitFmt: v => `${C.fmtInt(v)}/thn` });
 
     const failPct = totalOrders > 0 ? (failOrders / totalOrders) * 100 : 0;
-    setText("ov-kpi-5", C.fmtInt(failPerYear));
+    const failValShown = isSingleYear ? failOrders : failPerYear;
+    setText("ov-kpi-5", C.fmtInt(failValShown));
     const pill5 = document.getElementById("ov-kpi-5-pill");
-    pill5.textContent = C.fmtPct(failPct);
-    pill5.title = `Aktual ${C.fmtInt(failPerYear)}/thn vs Target ≤ ${C.fmtInt(t5)}/thn (Baseline kpi_summary.csv: ${C.fmtInt(getKpiBaseline("KPI_5", 2086))}/thn)`;
-    pill5.className = `kpi-pill ${failPerYear <= t5 ? "pill-mint" : "pill-rose"}`;
-    C.renderKpiBullet("#ov-kpi-5-bullet", { actual: failPerYear, targetVal: t5, maxVal: Math.max(t5 * 1.4, failPerYear * 1.15), lowerIsBetter: true, unitFmt: v => `${C.fmtInt(v)}/thn` });
+    pill5.textContent = `${failValShown <= t5 ? "✓" : "▲"} ${C.fmtPct(failPct)}`;
+    pill5.title = `Laju ${C.fmtInt(failPerYear)}/thn (Total periode: ${C.fmtInt(failOrders)} pesanan) vs Target ≤ ${C.fmtInt(t5)}/thn (Baseline kpi_summary.csv: ${C.fmtInt(getKpiBaseline("KPI_5", 2086))}/thn)`;
+    pill5.className = `kpi-pill ${failValShown <= t5 ? "pill-mint" : "pill-rose"}`;
+    C.renderKpiBullet("#ov-kpi-5-bullet", { actual: failValShown, targetVal: t5, maxVal: Math.max(t5 * 1.4, failValShown * 1.15), lowerIsBetter: true, unitFmt: v => `${C.fmtInt(v)}/thn` });
 
     // 1. Tren Penjualan Bulanan (60 bulan + Focus+Context Brush; Order Grain dari ops)
     const trendData = buildMonthlySeries(ops, d => d.net_sales);
@@ -905,48 +1082,82 @@
       ? selectedInOtherOv
       : (state.selectedCategory ? (catRoll.find(c => c.key === state.selectedCategory) || catRoll[0]) : catRoll[0]);
 
-    C.renderDonutWithLegend("#chart-ov-category", donutCat, {
-      centerValue: isDrilledOv
-        ? (selectedInOtherOv ? C.fmtPct((selectedInOtherOv.value / catTotal) * 100) : C.fmtPct((otherCatVal / catTotal) * 100))
-        : (focusCat ? C.fmtPct((focusCat.value / catTotal) * 100) : "-"),
-      centerSub: isDrilledOv
-        ? (selectedInOtherOv ? selectedInOtherOv.label : `${otherSliceOv.length} Kat. Lainnya`)
-        : (focusCat ? focusCat.label : "Top Kategori"),
-      valueFmt: C.fmtMoneyCompact,
-      legendFmt: d => C.fmtPct(d.pct),
-      activeKey: state.selectedCategory,
-      onClick: key => {
-        if (key === "Lainnya") {
-          state.drillOtherOv = true;
-          renderDashboard();
-        } else {
-          toggleCategory(key);
+    if (isDrilledOv) {
+      const drillBars = otherSliceOv.map(d => ({
+        ...d,
+        pct: (d.value / catTotal) * 100,
+        extraRows: [{ label: "Basis Data", value: "Item Pesanan (fact_sales_monthly)" }]
+      }));
+      C.renderTrackBars("#chart-ov-category", drillBars, {
+        leftMargin: 156,
+        rightMargin: 102,
+        rowH: 22,
+        height: 255,
+        metricLabel: "Net Sales",
+        valueFmt: C.fmtMoneyCompact,
+        rightFmt: d => `${C.fmtMoneyCompact(d.value)} (${C.fmtPct(d.pct)})`,
+        activeKey: state.selectedCategory,
+        onClick: toggleCategory
+      });
+    } else {
+      C.renderDonutWithLegend("#chart-ov-category", donutCat, {
+        centerValue: focusCat ? C.fmtPct((focusCat.value / catTotal) * 100) : "-",
+        centerSub: focusCat ? focusCat.label : "Top Kategori",
+        valueFmt: C.fmtMoneyCompact,
+        legendFmt: d => C.fmtPct(d.pct),
+        activeKey: state.selectedCategory,
+        onClick: key => {
+          if (key === "Lainnya") {
+            state.drillOtherOv = true;
+            renderDashboard();
+          } else {
+            toggleCategory(key);
+          }
         }
-      }
-    });
+      });
+    }
 
-    // 4. Penjualan Berdasarkan Saluran Penjualan (Highlight-in-Place: seluruh 4 saluran tetap tampil)
+    // 4. Penjualan / Profit Berdasarkan Saluran Penjualan (Highlight-in-Place + Toggle Net Sales / Profit)
     const opsAllCh = filterOps({ channel: true });
-    const chRoll = d3.rollups(opsAllCh, v => d3.sum(v, d => d.net_sales), d => d.sales_channel)
-      .map(([key, value]) => ({ key, label: key, value }))
-      .sort((a, b) => b.value - a.value);
+    const useProfitCh = state.ovChannelMetric === "profit";
+    const chRoll = d3.rollups(
+      opsAllCh,
+      v => ({
+        net: d3.sum(v, d => d.net_sales),
+        profit: d3.sum(v, d => d.profit)
+      }),
+      d => d.sales_channel
+    ).map(([key, vals]) => ({
+      key,
+      label: key,
+      value: useProfitCh ? vals.profit : vals.net,
+      extraRows: [
+        useProfitCh
+          ? { label: "Net Sales", value: C.fmtMoneyCompact(vals.net) }
+          : { label: "Profit", value: C.fmtMoneyCompact(vals.profit) },
+        { label: "Margin", value: C.fmtPct(vals.net > 0 ? (vals.profit / vals.net) * 100 : 0) }
+      ]
+    })).sort((a, b) => b.value - a.value);
     const chTotal = d3.sum(chRoll, d => d.value) || 1;
     chRoll.forEach(d => { d.pct = (d.value / chTotal) * 100; });
     const selChOv = state.salesChannel !== "all" ? chRoll.find(d => d.key === state.salesChannel) : null;
+    const chMetricLabel = useProfitCh ? "Profit" : "Net Sales";
     setText("ov-channel-top", selChOv
       ? `Aktif: ${selChOv.label} (${C.fmtPct(selChOv.pct)})`
       : (chRoll.length ? `Top: ${chRoll[0].label} (${C.fmtPct(chRoll[0].pct)})` : "Top: -"));
     setText("ov-title-channel", selChOv
-      ? `${selChOv.label} Terpilih (${C.fmtMoneyCompact(selChOv.value)} • ${C.fmtPct(selChOv.pct)} dari Total)`
+      ? `${selChOv.label} Terpilih (${C.fmtMoneyCompact(selChOv.value)} ${chMetricLabel} • ${C.fmtPct(selChOv.pct)})`
       : (chRoll.length >= 2
-          ? `${chRoll[0].label} & ${chRoll[1].label} Menopang ${C.fmtPct(chRoll[0].pct + chRoll[1].pct)} Pendapatan`
-          : (chRoll.length === 1 ? `${chRoll[0].label} Mencatat ${C.fmtMoneyCompact(chRoll[0].value)} Net Sales` : "Tidak Ada Data Saluran")));
+          ? (useProfitCh
+              ? `${chRoll[0].label} Paling Menguntungkan (${C.fmtMoneyCompact(chRoll[0].value)} Profit • ${C.fmtPct(chRoll[0].pct)})`
+              : `${chRoll[0].label} & ${chRoll[1].label} Menopang ${C.fmtPct(chRoll[0].pct + chRoll[1].pct)} Pendapatan`)
+          : (chRoll.length === 1 ? `${chRoll[0].label} Mencatat ${C.fmtMoneyCompact(chRoll[0].value)} ${chMetricLabel}` : "Tidak Ada Data Saluran")));
 
     C.renderTrackBars("#chart-ov-channel", chRoll, {
       leftMargin: 112,
       rightMargin: 112,
       rowH: 40,
-      metricLabel: "Net Sales",
+      metricLabel: chMetricLabel,
       valueFmt: C.fmtMoneyCompact,
       rightFmt: d => `${C.fmtMoneyCompact(d.value)} (${C.fmtPct(d.pct)})`,
       activeKey: state.salesChannel === "all" ? null : state.salesChannel,
@@ -1015,8 +1226,9 @@
       onBrush: onBrushSelect
     });
 
-    // 2. Profit Berdasarkan Kategori Produk (Top 5)
-    const catProf = d3.rollups(
+    // 2. Profit Berdasarkan Kategori Produk (Top 5 / Bottom 5)
+    const isBottomCat = state.spCategoryRank === "bottom";
+    const catProfAll = d3.rollups(
       salesAllCat,
       v => ({ profit: d3.sum(v, d => d.profit), net: d3.sum(v, d => d.net_sales) }),
       d => d.product_category
@@ -1025,16 +1237,19 @@
       label: key,
       value: vals.profit,
       extraRows: [{ label: "Margin", value: C.fmtPct(vals.net > 0 ? (vals.profit / vals.net) * 100 : 0) }]
-    })).sort((a, b) => b.value - a.value).slice(0, 5);
+    })).sort((a, b) => isBottomCat ? (a.value - b.value) : (b.value - a.value));
+    const catProf = catProfAll.slice(0, 5);
     const totCatProf = d3.sum(salesAllCat, d => d.profit) || 1;
     catProf.forEach(d => { d.pct = (d.value / totCatProf) * 100; });
 
     setText("sp-title-category", catProf.length
-      ? `${catProf[0].label} Hasilkan Profit Tertinggi (${C.fmtMoneyCompact(catProf[0].value)})`
+      ? (isBottomCat
+          ? `${catProf[0].label} Hasilkan Profit Terendah (${C.fmtMoneyCompact(catProf[0].value)})`
+          : `${catProf[0].label} Hasilkan Profit Tertinggi (${C.fmtMoneyCompact(catProf[0].value)})`)
       : "Tidak Ada Data Profit Kategori");
 
     C.renderTrackBars("#chart-sp-category", catProf, {
-      leftMargin: 132,
+      leftMargin: 154,
       rightMargin: 76,
       rowH: 34,
       metricLabel: "Profit",
@@ -1068,20 +1283,37 @@
       onClick: key => toggleFilter("region", key)
     });
 
-    // 4. Segmen Pelanggan (Donut Highlight-in-Place)
+    // 4. Segmen Pelanggan (Donut Highlight-in-Place + Toggle Net Sales / Profit)
     const salesAllSeg = filterSales({ segment: true });
-    const segRoll = d3.rollups(salesAllSeg, v => d3.sum(v, d => d.net_sales), d => d.customer_segment)
-      .map(([key, value]) => ({ key, label: key, value }))
-      .sort((a, b) => b.value - a.value);
+    const useProfitSeg = state.spSegmentMetric === "profit";
+    const segRoll = d3.rollups(
+      salesAllSeg,
+      v => ({
+        net: d3.sum(v, d => d.net_sales),
+        profit: d3.sum(v, d => d.profit)
+      }),
+      d => d.customer_segment
+    ).map(([key, vals]) => ({
+      key,
+      label: key,
+      value: useProfitSeg ? vals.profit : vals.net,
+      extraRows: [
+        useProfitSeg
+          ? { label: "Net Sales", value: C.fmtMoneyCompact(vals.net) }
+          : { label: "Profit", value: C.fmtMoneyCompact(vals.profit) },
+        { label: "Margin", value: C.fmtPct(vals.net > 0 ? (vals.profit / vals.net) * 100 : 0) }
+      ]
+    })).sort((a, b) => b.value - a.value);
     const segTot = d3.sum(segRoll, d => d.value) || 1;
     segRoll.forEach(d => { d.pct = (d.value / segTot) * 100; });
     const topSeg = segRoll[0];
     const focusSeg = (state.customerSegment !== "all" ? segRoll.find(d => d.key === state.customerSegment) : null) || topSeg;
+    const segNoun = useProfitSeg ? "Profit" : "Pendapatan";
 
     setText("sp-title-segment", state.customerSegment !== "all" && focusSeg
-      ? `Segmen ${focusSeg.label} Terpilih (${C.fmtPct(focusSeg.pct)} dari Total)`
+      ? `Segmen ${focusSeg.label} Terpilih (${C.fmtPct(focusSeg.pct)} ${segNoun})`
       : (topSeg
-          ? `Segmen ${topSeg.label} Mendominasi ${C.fmtPct(topSeg.pct)} Pendapatan`
+          ? `Segmen ${topSeg.label} Mendominasi ${C.fmtPct(topSeg.pct)} ${segNoun}`
           : "Tidak Ada Data Segmen"));
 
     C.renderDonutWithLegend("#chart-sp-segment", segRoll, {
@@ -1119,6 +1351,49 @@
       height: 205,
       activeKey: state.salesChannel === "all" ? null : state.salesChannel,
       onClick: key => toggleFilter("salesChannel", key)
+    });
+
+    // 5b. Relationship: Tingkat Diskon % vs Profit Margin % per Kategori
+    const scatterData = d3.rollups(
+      salesAllCat,
+      v => ({
+        gross: d3.sum(v, d => d.gross_sales),
+        discount: d3.sum(v, d => d.discount_amount),
+        netSales: d3.sum(v, d => d.net_sales),
+        profit: d3.sum(v, d => d.profit)
+      }),
+      d => d.product_category
+    ).map(([key, vals]) => ({
+      key,
+      label: key,
+      discountRate: vals.gross > 0 ? (vals.discount / vals.gross) * 100 : 0,
+      marginPct: vals.netSales > 0 ? (vals.profit / vals.netSales) * 100 : 0,
+      netSales: vals.netSales,
+      profit: vals.profit,
+      discount: vals.discount
+    }));
+
+    const totGrossSc = d3.sum(scatterData, d => d.discount ? d.discount : 0);
+    const sumGrossAll = d3.sum(salesAllCat, d => d.gross_sales);
+    const sumNetAll = d3.sum(salesAllCat, d => d.net_sales);
+    const sumProfAll = d3.sum(salesAllCat, d => d.profit);
+    const avgDiscAll = sumGrossAll > 0 ? (totGrossSc / sumGrossAll) * 100 : 0;
+    const avgMargAll = sumNetAll > 0 ? (sumProfAll / sumNetAll) * 100 : 0;
+
+    const topDiscCat = [...scatterData].sort((a, b) => b.discountRate - a.discountRate)[0];
+    const selScatCat = state.selectedCategory ? scatterData.find(d => d.key === state.selectedCategory) : null;
+    setText("sp-scatter-badge", `${scatterData.length} Kategori`);
+    setText("sp-title-scatter", selScatCat
+      ? `${selScatCat.label}: Diskon ${C.fmtPct(selScatCat.discountRate, 2)} dengan Profit Margin ${C.fmtPct(selScatCat.marginPct, 1)}`
+      : (topDiscCat
+          ? `${topDiscCat.label} Berdiskon Tertinggi (${C.fmtPct(topDiscCat.discountRate, 2)}) dengan Margin ${C.fmtPct(topDiscCat.marginPct, 1)} vs Rerata ${C.fmtPct(avgMargAll, 1)}`
+          : "Hubungan Tingkat Diskon dan Profit Margin per Kategori"));
+
+    C.renderDiscountMarginScatter("#chart-sp-scatter", scatterData, {
+      avgDiscount: avgDiscAll,
+      avgMargin: avgMargAll,
+      activeKey: state.selectedCategory,
+      onClick: toggleCategory
     });
 
     // 6. Tabel Detail dari fact_sales_monthly.csv (100% bereaksi ke semua filter + brush)
@@ -1185,7 +1460,12 @@
 
     document.querySelectorAll("#sp-detail-table thead th.sort-th").forEach(th => {
       th.classList.remove("sorted-asc", "sorted-desc");
-      if (th.dataset.sort === sortCol) th.classList.add(sortDir === "asc" ? "sorted-asc" : "sorted-desc");
+      if (th.dataset.sort === sortCol) {
+        th.classList.add(sortDir === "asc" ? "sorted-asc" : "sorted-desc");
+        th.setAttribute("aria-sort", sortDir === "asc" ? "ascending" : "descending");
+      } else {
+        th.setAttribute("aria-sort", "none");
+      }
     });
 
     const tbody = document.querySelector("#sp-detail-table tbody");
@@ -1197,6 +1477,9 @@
         const tr = document.createElement("tr");
         tr.className = `clickable-row${state.selectedCategory === r.product_category ? " row-selected" : ""}`;
         tr.title = "Klik untuk drill-down kategori ini";
+        tr.setAttribute("tabindex", "0");
+        tr.setAttribute("role", "button");
+        tr.setAttribute("aria-label", `${r.product_category}, ${r.region}, ${r.sales_channel}, ${r.customer_segment}, profit ${C.fmtMoneyCompact(r.profit)}`);
         tr.innerHTML = `
           <td>${escHtml(r.product_category)}</td>
           <td>${escHtml(r.region)}</td>
@@ -1210,6 +1493,12 @@
           <td class="num"><span class="risk-badge ${r.margin_pct >= 45 ? "risk-low" : (r.margin_pct >= 38 ? "risk-mid" : "risk-high")}">${C.fmtPct(r.margin_pct)}</span></td>
         `;
         tr.addEventListener("click", () => toggleCategory(r.product_category));
+        tr.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleCategory(r.product_category);
+          }
+        });
         tbody.appendChild(tr);
       });
     }
@@ -1263,12 +1552,18 @@
       onBrush: onBrushSelect
     });
 
-    // 2. Status Pesanan Donut (Bisa diklik untuk cross-filtering + Highlight-in-Place!)
+    // 2. Status Pesanan Donut (Single-pass Map + Cross-filtering)
     const osOrder = ["Completed", "Returned", "Pending", "Cancelled"];
     const osColors = { Completed: "#B3D2E3", Returned: "#E5B060", Pending: "#DCE7EE", Cancelled: "#4F6575" };
-    const osTot = d3.sum(opsAllOs, d => d.total_orders) || 1;
+    const osCounts = new Map();
+    let osTotRaw = 0;
+    opsAllOs.forEach(d => {
+      osTotRaw += d.total_orders;
+      osCounts.set(d.order_status, (osCounts.get(d.order_status) || 0) + d.total_orders);
+    });
+    const osTot = osTotRaw || 1;
     const osRoll = osOrder.map(st => {
-      const value = d3.sum(opsAllOs.filter(d => d.order_status === st), d => d.total_orders);
+      const value = osCounts.get(st) || 0;
       return { key: st, label: st, value, pct: value / osTot * 100, color: osColors[st] };
     });
     const focusOs = (state.selectedOrderStatus ? osRoll.find(d => d.key === state.selectedOrderStatus) : null) || osRoll[0];
@@ -1285,12 +1580,18 @@
       onClick: toggleOrderStatus
     });
 
-    // 3. Status Pembayaran Donut (Bisa diklik untuk cross-filtering + Highlight-in-Place!)
+    // 3. Status Pembayaran Donut (Single-pass Map + Cross-filtering)
     const psOrder = ["Paid", "Pending", "Failed", "Refunded"];
     const psColors = { Paid: "#B3D2E3", Pending: "#DCE7EE", Failed: "#4F6575", Refunded: "#E5B060" };
-    const psTot = d3.sum(opsAllPs, d => d.total_orders) || 1;
+    const psCounts = new Map();
+    let psTotRaw = 0;
+    opsAllPs.forEach(d => {
+      psTotRaw += d.total_orders;
+      psCounts.set(d.payment_status, (psCounts.get(d.payment_status) || 0) + d.total_orders);
+    });
+    const psTot = psTotRaw || 1;
     const psRoll = psOrder.map(st => {
-      const value = d3.sum(opsAllPs.filter(d => d.payment_status === st), d => d.total_orders);
+      const value = psCounts.get(st) || 0;
       return { key: st, label: st, value, pct: value / psTot * 100, color: psColors[st] };
     });
     const focusPs = (state.selectedPaymentStatus ? psRoll.find(d => d.key === state.selectedPaymentStatus) : null) || psRoll[0];
@@ -1307,17 +1608,22 @@
       onClick: togglePaymentStatus
     });
 
-    // 4. Pesanan Berdasarkan Metode Pembayaran (7 metode, klik untuk cross-filter)
-    const totAllPm = d3.sum(opsAllPm, d => d.total_orders) || 1;
-    const pmRoll = d3.rollups(
-      opsAllPm,
-      v => ({
-        value: d3.sum(v, d => d.total_orders),
-        failed: d3.sum(v.filter(x => x.payment_status === "Failed"), d => d.total_orders),
-        cancelled: d3.sum(v.filter(x => x.order_status === "Cancelled"), d => d.total_orders)
-      }),
-      d => d.payment_method
-    ).map(([key, vals]) => {
+    // 4. Pesanan Berdasarkan Metode Pembayaran (Single-pass Map)
+    const pmMap = new Map();
+    let totAllPmRaw = 0;
+    opsAllPm.forEach(d => {
+      totAllPmRaw += d.total_orders;
+      let acc = pmMap.get(d.payment_method);
+      if (!acc) {
+        acc = { value: 0, failed: 0, cancelled: 0 };
+        pmMap.set(d.payment_method, acc);
+      }
+      acc.value += d.total_orders;
+      if (d.payment_status === "Failed") acc.failed += d.total_orders;
+      if (d.order_status === "Cancelled") acc.cancelled += d.total_orders;
+    });
+    const totAllPm = totAllPmRaw || 1;
+    const pmRoll = Array.from(pmMap.entries()).map(([key, vals]) => {
       const failRate = vals.value > 0 ? (vals.failed / vals.value) * 100 : 0;
       const cancelRate = vals.value > 0 ? (vals.cancelled / vals.value) * 100 : 0;
       return {
@@ -1350,21 +1656,26 @@
       onClick: togglePaymentMethod
     });
 
-    // 5. Status Pesanan Berdasarkan Saluran Penjualan (Stacked Highlight-in-Place)
-    const chNames = Array.from(new Set(opsAllCh.map(d => d.sales_channel)));
-    const chStacked = chNames.map(ch => {
-      const sub = opsAllCh.filter(d => d.sales_channel === ch);
-      const chTot = d3.sum(sub, d => d.total_orders);
-      return {
-        key: ch,
-        label: ch,
-        total: chTot,
-        parts: osOrder.map(st => {
-          const cnt = d3.sum(sub.filter(d => d.order_status === st), d => d.total_orders);
-          return { status: st, count: cnt, pct: chTot > 0 ? cnt / chTot * 100 : 0 };
-        })
-      };
-    }).sort((a, b) => b.total - a.total);
+    // 5. Status Pesanan Berdasarkan Saluran Penjualan (Single-pass Map)
+    const chStatusMap = new Map();
+    opsAllCh.forEach(d => {
+      let acc = chStatusMap.get(d.sales_channel);
+      if (!acc) {
+        acc = { total: 0, byStatus: new Map() };
+        chStatusMap.set(d.sales_channel, acc);
+      }
+      acc.total += d.total_orders;
+      acc.byStatus.set(d.order_status, (acc.byStatus.get(d.order_status) || 0) + d.total_orders);
+    });
+    const chStacked = Array.from(chStatusMap.entries()).map(([ch, acc]) => ({
+      key: ch,
+      label: ch,
+      total: acc.total,
+      parts: osOrder.map(st => {
+        const cnt = acc.byStatus.get(st) || 0;
+        return { status: st, count: cnt, pct: acc.total > 0 ? cnt / acc.total * 100 : 0 };
+      })
+    })).sort((a, b) => b.total - a.total);
 
     const selChOp = state.salesChannel !== "all" ? chStacked.find(d => d.key === state.salesChannel) : null;
     setText("op-title-channel-stacked", selChOp
@@ -1378,25 +1689,36 @@
       onClick: key => toggleFilter("salesChannel", key)
     });
 
-    // 6. D3 Heatmap: Sales Channel x Payment Method (pakai seluruh status agar rasio gagal bayar utuh)
+    // 6. D3 Heatmap: Sales Channel x Payment Method (Single-pass Map aggregation)
     const opsForHeatmap = filterOps({ channel: true, payment: true, orderStatus: true, paymentStatus: true });
-    const hmChannels = Array.from(new Set(opsForHeatmap.map(d => d.sales_channel))).sort();
+    const hmMap = new Map();
+    const hmChannelSet = new Set();
+    opsForHeatmap.forEach(d => {
+      hmChannelSet.add(d.sales_channel);
+      const cellKey = `${d.sales_channel}|||${d.payment_method}`;
+      let acc = hmMap.get(cellKey);
+      if (!acc) {
+        acc = { total: 0, failed: 0, cancelled: 0 };
+        hmMap.set(cellKey, acc);
+      }
+      acc.total += d.total_orders;
+      if (d.payment_status === "Failed") acc.failed += d.total_orders;
+      if (d.order_status === "Cancelled") acc.cancelled += d.total_orders;
+    });
+    const hmChannels = Array.from(hmChannelSet).sort();
     const hmMethods = pmRoll.map(d => d.key);
     const hmData = [];
     hmChannels.forEach(ch => {
       hmMethods.forEach(pm => {
-        const sub = opsForHeatmap.filter(d => d.sales_channel === ch && d.payment_method === pm);
-        const tot = d3.sum(sub, d => d.total_orders);
-        const failCnt = d3.sum(sub.filter(d => d.payment_status === "Failed"), d => d.total_orders);
-        const cancCnt = d3.sum(sub.filter(d => d.order_status === "Cancelled"), d => d.total_orders);
+        const acc = hmMap.get(`${ch}|||${pm}`) || { total: 0, failed: 0, cancelled: 0 };
         hmData.push({
           channel: ch,
           method: pm,
-          total: tot,
-          failed: failCnt,
-          cancelled: cancCnt,
-          failRate: tot > 0 ? (failCnt / tot) * 100 : 0,
-          cancelRate: tot > 0 ? (cancCnt / tot) * 100 : 0
+          total: acc.total,
+          failed: acc.failed,
+          cancelled: acc.cancelled,
+          failRate: acc.total > 0 ? (acc.failed / acc.total) * 100 : 0,
+          cancelRate: acc.total > 0 ? (acc.cancelled / acc.total) * 100 : 0
         });
       });
     });
@@ -1477,9 +1799,27 @@
     setText("pr-kpi-total", C.fmtInt(totalRetOrders));
     setText("pr-kpi-rate", `${C.fmtPct(retRatePct)} Rate`);
 
-    setText("pr-kpi-avg-lbl", state.year === "all" && !state.brushRange ? "Average Returned Orders per Year" : "Returned Orders (Periode)");
-    setText("pr-kpi-avg", C.fmtInt(avgRetPerYear));
-    setText("pr-kpi-years", `${yearsFactor.toFixed(yearsFactor % 1 === 0 ? 0 : 1)} Tahun`);
+    const isBrushPr = Boolean(state.brushRange);
+    const isSingleYearPr = !isBrushPr && state.year !== "all";
+    if (isBrushPr) {
+      setText("pr-kpi-avg-lbl", "Laju Retur Disetahunkan");
+      setText("pr-kpi-avg", C.fmtInt(avgRetPerYear));
+      setText("pr-kpi-years", `${monthsCov} Bln (Annualized)`);
+    } else if (isSingleYearPr) {
+      setText("pr-kpi-avg-lbl", `Returned Orders (${state.year})`);
+      setText("pr-kpi-avg", C.fmtInt(totalRetOrders));
+      setText("pr-kpi-years", state.year);
+    } else {
+      setText("pr-kpi-avg-lbl", "Average Returned Orders per Year");
+      setText("pr-kpi-avg", C.fmtInt(avgRetPerYear));
+      setText("pr-kpi-years", `${yearsFactor.toFixed(yearsFactor % 1 === 0 ? 0 : 1)} Tahun`);
+    }
+    const prAvgEl = document.getElementById("pr-kpi-avg");
+    if (prAvgEl) {
+      prAvgEl.title = isBrushPr
+        ? `Laju disetahunkan dari ${C.fmtInt(totalRetOrders)} pesanan retur dalam ${monthsCov} bulan terpilih`
+        : "";
+    }
 
     setText("pr-kpi-top-cat", topCat.label);
     setText("pr-kpi-top-cat-pct", C.fmtPct(topCat.pct));
@@ -1491,16 +1831,12 @@
 
     // Pilihan 3A: badge kecil Global + tooltip muncul HANYA saat filter Wilayah/Saluran/Segmen aktif & CSV belum punya dimensi tsb
     const catBadgeEl = document.getElementById("pr-cat-badge");
-    const subBadgeEl = document.getElementById("pr-sub-badge");
     const reasonBadgeEl = document.getElementById("pr-reason-badge");
     const globalTip = "Data produk & alasan retur berdimensi global (belum dipisah per Wilayah/Saluran/Segmen).";
     if (showGlobalWarning) {
       catBadgeEl.textContent = "Global";
       catBadgeEl.title = globalTip;
       catBadgeEl.className = "card-badge pill-amber";
-      subBadgeEl.textContent = "Global";
-      subBadgeEl.title = globalTip;
-      subBadgeEl.className = "card-badge pill-amber";
       reasonBadgeEl.textContent = "Global";
       reasonBadgeEl.title = globalTip;
       reasonBadgeEl.className = "card-badge pill-amber";
@@ -1508,9 +1844,6 @@
       catBadgeEl.textContent = `${C.fmtInt(catQtyTot)} Unit`;
       catBadgeEl.title = "Total unit produk retur";
       catBadgeEl.className = "card-badge pill-cream";
-      subBadgeEl.textContent = state.selectedCategory ? state.selectedCategory : "Top 5";
-      subBadgeEl.title = "";
-      subBadgeEl.className = "card-badge pill-slate";
       reasonBadgeEl.textContent = state.selectedSubcategory || state.selectedCategory || "Unit Retur";
       reasonBadgeEl.title = "";
       reasonBadgeEl.className = "card-badge pill-slate";
@@ -1551,27 +1884,25 @@
       }
     });
 
-    // 2. Pengembalian Berdasarkan Kategori Produk (100% UNIT GRAIN + Drill-Down "Lainnya")
-    const top5Cat = catRoll.slice(0, 5);
-    const otherSlicePr = catRoll.slice(5);
+    // 2. Pengembalian Berdasarkan Kategori Produk (100% UNIT GRAIN + Drill-Down "Lainnya" -> Track Bar)
+    const top4Cat = catRoll.slice(0, 4);
+    const otherSlicePr = catRoll.slice(4);
     const otherRet = d3.sum(otherSlicePr, d => d.value);
     const isDrilledPr = state.drillOtherPr && otherSlicePr.length > 0;
 
     document.getElementById("pr-cat-back").hidden = !isDrilledPr;
 
-    const donutRetCat = isDrilledPr
-      ? otherSlicePr
-      : [
-          ...top5Cat,
-          ...(otherRet > 0
-            ? [{
-                key: "Lainnya",
-                label: `Lainnya (${otherSlicePr.length} Kat.)`,
-                value: otherRet,
-                pct: (otherRet / catDenom) * 100
-              }]
-            : [])
-        ];
+    const donutRetCat = [
+      ...top4Cat,
+      ...(otherRet > 0
+        ? [{
+            key: "Lainnya",
+            label: `Lainnya (${otherSlicePr.length} Kat.)`,
+            value: otherRet,
+            pct: (otherRet / catDenom) * 100
+          }]
+        : [])
+    ];
 
     const selectedInOtherPr = isDrilledPr && state.selectedCategory
       ? otherSlicePr.find(c => c.key === state.selectedCategory)
@@ -1581,60 +1912,138 @@
       setText("pr-title-category", selectedInOtherPr
         ? `${selectedInOtherPr.label} Catat ${C.fmtInt(selectedInOtherPr.value)} Unit Retur (${C.fmtPct(selectedInOtherPr.pct)})`
         : `Rincian ${otherSlicePr.length} Kategori Lainnya — ${otherSlicePr[0].label} Teratas (${C.fmtInt(otherSlicePr[0].value)} Unit)`);
+      C.renderTrackBars("#chart-pr-category", otherSlicePr, {
+        leftMargin: 156,
+        rightMargin: 96,
+        rowH: 22,
+        height: 255,
+        metricLabel: "Unit Retur",
+        valueFmt: C.fmtInt,
+        rightFmt: d => `${C.fmtInt(d.value)} (${C.fmtPct(d.pct)})`,
+        activeKey: state.selectedCategory,
+        onClick: toggleCategory
+      });
     } else {
       setText("pr-title-category", topCat.value > 0
         ? `${topCat.label} Teratas (${C.fmtInt(topCat.value)} dari ${C.fmtInt(catQtyTot)} Unit Retur)`
         : "Tidak Ada Data Kategori Retur");
+      C.renderDonutWithLegend("#chart-pr-category", donutRetCat, {
+        centerValue: C.fmtInt(catQtyTot),
+        centerSub: "Unit Retur",
+        valueFmt: C.fmtInt,
+        legendFmt: d => `${C.fmtInt(d.value)} (${C.fmtPct(d.pct)})`,
+        activeKey: state.selectedCategory,
+        onClick: key => {
+          if (key === "Lainnya") {
+            state.drillOtherPr = true;
+            renderDashboard();
+          } else {
+            toggleCategory(key);
+          }
+        }
+      });
     }
 
-    C.renderDonutWithLegend("#chart-pr-category", donutRetCat, {
-      centerValue: isDrilledPr
-        ? C.fmtInt(selectedInOtherPr ? selectedInOtherPr.value : otherRet)
-        : C.fmtInt(catQtyTot),
-      centerSub: isDrilledPr
-        ? (selectedInOtherPr ? selectedInOtherPr.label : `${otherSlicePr.length} Kat. Lainnya`)
-        : "Unit Retur",
-      valueFmt: C.fmtInt,
-      legendFmt: d => `${C.fmtInt(d.value)} (${C.fmtPct(d.pct)})`,
-      activeKey: state.selectedCategory,
-      onClick: key => {
-        if (key === "Lainnya") {
-          state.drillOtherPr = true;
-          renderDashboard();
-        } else {
-          toggleCategory(key);
+    // 3. Rincian Retur: Subkategori | Pemasok | Merek (1 kartu bertab agar selaras layout 2 bar chart)
+    const breakdownBadge = document.getElementById("pr-breakdown-badge");
+    if (state.prBarMode === "subcategory") {
+      const subRoll = d3.rollups(
+        retForSub,
+        v => ({ qty: d3.sum(v, d => d.total_quantity), net: d3.sum(v, d => d.net_sales) }),
+        d => d.product_subcategory
+      ).map(([key, vals]) => ({
+        key,
+        label: key,
+        value: vals.qty,
+        extraRows: [{ label: "Nilai Retur", value: C.fmtMoneyCompact(vals.net) }]
+      })).sort((a, b) => b.value - a.value).slice(0, 5);
+      const subTot = d3.sum(retForSub, d => d.total_quantity) || 1;
+      subRoll.forEach(d => { d.pct = (d.value / subTot) * 100; });
+
+      setText("pr-title-breakdown", subRoll.length
+        ? `${subRoll[0].label} Paling Banyak Diretur (${C.fmtInt(subRoll[0].value)} Unit)`
+        : "Tidak Ada Data Subkategori Retur");
+      breakdownBadge.textContent = showGlobalWarning ? "Global" : (state.selectedCategory ? state.selectedCategory : "Top 5");
+      breakdownBadge.title = showGlobalWarning ? globalTip : "";
+      breakdownBadge.className = `card-badge ${showGlobalWarning ? "pill-amber" : "pill-slate"}`;
+
+      C.renderTrackBars("#chart-pr-breakdown", subRoll, {
+        leftMargin: 145,
+        rightMargin: 64,
+        rowH: 34,
+        metricLabel: "Unit Retur",
+        valueFmt: C.fmtInt,
+        rightFmt: d => C.fmtInt(d.value),
+        activeKey: state.selectedSubcategory,
+        onClick: toggleSubcategory
+      });
+    } else {
+      const isSupplier = state.prBarMode === "supplier";
+      const dimField = isSupplier ? "supplier" : "brand";
+      const activeDimVal = isSupplier ? state.selectedSupplier : state.selectedBrand;
+      const yrsSup = getCoveredYearsSet();
+      const retForSupBrand = raw.returnsSupplierBrand.filter(d => {
+        if (yrsSup && !yrsSup.has(d.year)) return false;
+        if (state.region !== "all" && d.region !== state.region) return false;
+        if (state.salesChannel !== "all" && d.sales_channel !== state.salesChannel) return false;
+        if (state.customerSegment !== "all" && d.customer_segment !== state.customerSegment) return false;
+        if (isSupplier && state.selectedBrand && d.brand !== state.selectedBrand) return false;
+        if (!isSupplier && state.selectedSupplier && d.supplier !== state.selectedSupplier) return false;
+        return true;
+      });
+      if (raw.hasReturnSupplierBrand) {
+        const hasCatSubReason = Boolean(state.selectedCategory || state.selectedSubcategory || state.selectedReturnReason);
+        const dimRollAll = d3.rollups(
+          retForSupBrand.filter(d => d[dimField]),
+          v => ({ qty: d3.sum(v, d => d.total_quantity), net: d3.sum(v, d => d.net_sales) }),
+          d => d[dimField]
+        ).map(([key, vals]) => ({
+          key,
+          label: key,
+          value: vals.qty,
+          extraRows: [{ label: "Nilai Retur", value: C.fmtMoneyCompact(vals.net) }]
+        })).sort((a, b) => b.value - a.value);
+        const dimTot = d3.sum(retForSupBrand, d => d.total_quantity) || 1;
+        dimRollAll.forEach(d => { d.pct = (d.value / dimTot) * 100; });
+        const dimRoll = dimRollAll.slice(0, 5);
+        if (activeDimVal && !dimRoll.some(d => d.key === activeDimVal)) {
+          const foundSel = dimRollAll.find(d => d.key === activeDimVal);
+          if (foundSel) dimRoll[dimRoll.length - 1] = foundSel;
         }
+        const selDim = activeDimVal ? dimRoll.find(d => d.key === activeDimVal) : null;
+
+        setText("pr-title-breakdown", selDim
+          ? `${selDim.label} Terpilih (${C.fmtInt(selDim.value)} Unit • ${C.fmtPct(selDim.pct)})`
+          : (dimRoll.length
+              ? (isSupplier
+                  ? `${dimRoll[0].label} Paling Banyak Diretur (${C.fmtInt(dimRoll[0].value)} Unit)`
+                  : `Merek ${dimRoll[0].label} Mencatat Retur Tertinggi (${C.fmtInt(dimRoll[0].value)} Unit)`)
+              : (isSupplier ? "Tidak Ada Data Pemasok Retur" : "Tidak Ada Data Merek Retur")));
+        breakdownBadge.textContent = hasCatSubReason ? `Top ${dimRoll.length} • Semua Kategori` : `Top ${dimRoll.length}`;
+        breakdownBadge.className = `card-badge ${hasCatSubReason ? "pill-amber" : "pill-slate"}`;
+        breakdownBadge.title = hasCatSubReason
+          ? "Mencakup seluruh kategori (tidak difilter oleh kategori/subkategori/alasan retur)."
+          : "Klik batang untuk filter silang.";
+
+        C.renderTrackBars("#chart-pr-breakdown", dimRoll, {
+          leftMargin: isSupplier ? 150 : 140,
+          rightMargin: 96,
+          rowH: 34,
+          metricLabel: "Unit Retur",
+          valueFmt: C.fmtInt,
+          rightFmt: d => `${C.fmtInt(d.value)} (${C.fmtPct(d.pct)})`,
+          activeKey: activeDimVal,
+          onClick: isSupplier ? toggleSupplier : toggleBrand
+        });
+      } else {
+        setText("pr-title-breakdown", isSupplier
+          ? "Top Pemasok (Supplier) dengan Unit Retur Tertinggi"
+          : "Top Merek (Brand) dengan Unit Retur Tertinggi");
+        breakdownBadge.textContent = "Perlu Re-run ETL";
+        breakdownBadge.className = "card-badge pill-slate";
+        document.getElementById("chart-pr-breakdown").innerHTML = `<div class="chart-empty">Data <code>supplier</code> &amp; <code>brand</code> belum tersedia. Jalankan ulang ETL (<code>etl/03_star_schema_export.py</code>).</div>`;
       }
-    });
-
-    // 3. Top 5 Subkategori Pengembalian (Unit Grain, klik untuk filter)
-    const subRoll = d3.rollups(
-      retForSub,
-      v => ({ qty: d3.sum(v, d => d.total_quantity), net: d3.sum(v, d => d.net_sales) }),
-      d => d.product_subcategory
-    ).map(([key, vals]) => ({
-      key,
-      label: key,
-      value: vals.qty,
-      extraRows: [{ label: "Nilai Retur", value: C.fmtMoneyCompact(vals.net) }]
-    })).sort((a, b) => b.value - a.value).slice(0, 5);
-    const subTot = d3.sum(retForSub, d => d.total_quantity) || 1;
-    subRoll.forEach(d => { d.pct = (d.value / subTot) * 100; });
-
-    setText("pr-title-subcategory", subRoll.length
-      ? `${subRoll[0].label} Paling Banyak Diretur (${C.fmtInt(subRoll[0].value)} Unit)`
-      : "Tidak Ada Data Subkategori Retur");
-
-    C.renderTrackBars("#chart-pr-subcategory", subRoll, {
-      leftMargin: 138,
-      rightMargin: 64,
-      rowH: 34,
-      metricLabel: "Unit Retur",
-      valueFmt: C.fmtInt,
-      rightFmt: d => C.fmtInt(d.value),
-      activeKey: state.selectedSubcategory,
-      onClick: toggleSubcategory
-    });
+    }
 
     // 4. Distribusi Alasan Pengembalian (Unit Grain, klik untuk filter)
     setText("pr-title-reason", reasonRoll.length
@@ -1651,79 +2060,6 @@
       activeKey: state.selectedReturnReason,
       onClick: toggleReturnReason
     });
-
-    // 5. Top Pemasok (Supplier) & Merek (Brand) Retur (B5 P2)
-    const yrsSup = getCoveredYearsSet();
-    const retForSupBrand = raw.returnsSupplierBrand.filter(d => {
-      if (yrsSup && !yrsSup.has(d.year)) return false;
-      if (state.region !== "all" && d.region !== state.region) return false;
-      if (state.salesChannel !== "all" && d.sales_channel !== state.salesChannel) return false;
-      if (state.customerSegment !== "all" && d.customer_segment !== state.customerSegment) return false;
-      return true;
-    });
-    if (raw.hasReturnSupplierBrand) {
-      const supRoll = d3.rollups(
-        retForSupBrand.filter(d => d.supplier),
-        v => ({ qty: d3.sum(v, d => d.total_quantity), net: d3.sum(v, d => d.net_sales) }),
-        d => d.supplier
-      ).map(([key, vals]) => ({
-        key,
-        label: key,
-        value: vals.qty,
-        extraRows: [{ label: "Nilai Retur", value: C.fmtMoneyCompact(vals.net) }]
-      })).sort((a, b) => b.value - a.value).slice(0, 5);
-      const supTot = d3.sum(retForSupBrand, d => d.total_quantity) || 1;
-      supRoll.forEach(d => { d.pct = (d.value / supTot) * 100; });
-
-      setText("pr-title-supplier", supRoll.length
-        ? `${supRoll[0].label} Paling Banyak Diretur (${C.fmtInt(supRoll[0].value)} Unit)`
-        : "Tidak Ada Data Pemasok Retur");
-      setText("pr-supplier-badge", `Top ${supRoll.length}`);
-
-      C.renderTrackBars("#chart-pr-supplier", supRoll, {
-        leftMargin: 138,
-        rightMargin: 82,
-        rowH: 34,
-        metricLabel: "Unit Retur",
-        valueFmt: C.fmtInt,
-        rightFmt: d => `${C.fmtInt(d.value)} (${C.fmtPct(d.pct)})`
-      });
-
-      const brandRoll = d3.rollups(
-        retForSupBrand.filter(d => d.brand),
-        v => ({ qty: d3.sum(v, d => d.total_quantity), net: d3.sum(v, d => d.net_sales) }),
-        d => d.brand
-      ).map(([key, vals]) => ({
-        key,
-        label: key,
-        value: vals.qty,
-        extraRows: [{ label: "Nilai Retur", value: C.fmtMoneyCompact(vals.net) }]
-      })).sort((a, b) => b.value - a.value).slice(0, 5);
-      const brandTot = d3.sum(retForSupBrand, d => d.total_quantity) || 1;
-      brandRoll.forEach(d => { d.pct = (d.value / brandTot) * 100; });
-
-      setText("pr-title-brand", brandRoll.length
-        ? `Merek ${brandRoll[0].label} Mencatat Retur Tertinggi (${C.fmtInt(brandRoll[0].value)} Unit)`
-        : "Tidak Ada Data Merek Retur");
-      setText("pr-brand-badge", `Top ${brandRoll.length}`);
-
-      C.renderTrackBars("#chart-pr-brand", brandRoll, {
-        leftMargin: 138,
-        rightMargin: 82,
-        rowH: 34,
-        metricLabel: "Unit Retur",
-        valueFmt: C.fmtInt,
-        rightFmt: d => `${C.fmtInt(d.value)} (${C.fmtPct(d.pct)})`
-      });
-    } else {
-      const pendingMsg = `<div class="chart-empty">Kolom <code>supplier</code> &amp; <code>brand</code> belum ada di <code>fact_product_returns.csv</code>. Jalankan ulang ETL (<code>etl/03_star_schema_export.py</code>) dengan dataset <code>data/raw/</code>.</div>`;
-      setText("pr-title-supplier", "Top Pemasok (Supplier) dengan Unit Retur Tertinggi");
-      setText("pr-supplier-badge", "Perlu Re-run ETL");
-      document.getElementById("chart-pr-supplier").innerHTML = pendingMsg;
-      setText("pr-title-brand", "Top Merek (Brand) dengan Unit Retur Tertinggi");
-      setText("pr-brand-badge", "Perlu Re-run ETL");
-      document.getElementById("chart-pr-brand").innerHTML = pendingMsg;
-    }
 
     // 6. Tabel Diagnostik Retur (dari fact_product_returns.csv + dim_products.csv)
     renderReturnsDiagnosticTable();
@@ -1813,14 +2149,19 @@
         : "Diagnostik Retur per Subkategori Produk");
     }
 
-    const catScope = state.selectedSubcategory
+    const catParts = [];
+    catParts.push(state.selectedSubcategory
       ? `${state.selectedCategory || "Semua"} › ${state.selectedSubcategory}`
-      : (state.selectedCategory || "Semua Kategori");
+      : (state.selectedCategory || "Semua Kategori"));
+    if (state.selectedSupplier) catParts.push(`Pemasok: ${state.selectedSupplier}`);
+    if (state.selectedBrand) catParts.push(`Merek: ${state.selectedBrand}`);
+    const catScope = catParts.join(" • ");
     const yrScope = state.brushRange ? `${state.brushRange[0].slice(0, 4)}–${state.brushRange[1].slice(0, 4)}` : (state.year === "all" ? "2021–2025" : state.year);
     const hasNonGlobal = state.region !== "all" || state.salesChannel !== "all" || state.customerSegment !== "all";
+    const showGlobalBadge = !raw.hasReturnDims && hasNonGlobal;
     const tblBadge = document.getElementById("pr-table-badge");
-    tblBadge.textContent = hasNonGlobal ? `${catScope} • ${yrScope} • Global` : `${catScope} • ${yrScope}`;
-    tblBadge.className = `card-badge ${hasNonGlobal ? "pill-amber" : "pill-slate"}`;
+    tblBadge.textContent = showGlobalBadge ? `${catScope} • ${yrScope} • Global` : `${catScope} • ${yrScope}`;
+    tblBadge.className = `card-badge ${showGlobalBadge ? "pill-amber" : "pill-slate"}`;
 
     const cols = mode === "category"
       ? [
@@ -1848,9 +2189,13 @@
     const hdrTr = document.createElement("tr");
     cols.forEach(col => {
       const th = document.createElement("th");
-      th.className = `sort-th${col.num ? " num" : ""}${sortCol === col.key ? (sortDir === "asc" ? " sorted-asc" : " sorted-desc") : ""}`;
+      const isSorted = sortCol === col.key;
+      th.className = `sort-th${col.num ? " num" : ""}${isSorted ? (sortDir === "asc" ? " sorted-asc" : " sorted-desc") : ""}`;
       th.textContent = col.label;
-      th.addEventListener("click", () => {
+      th.setAttribute("tabindex", "0");
+      th.setAttribute("role", "button");
+      th.setAttribute("aria-sort", isSorted ? (sortDir === "asc" ? "ascending" : "descending") : "none");
+      const doPrSort = () => {
         if (state.prTable.sortCol === col.key) {
           state.prTable.sortDir = state.prTable.sortDir === "desc" ? "asc" : "desc";
         } else {
@@ -1859,6 +2204,13 @@
         }
         state.prTable.page = 1;
         renderReturnsDiagnosticTable();
+      };
+      th.addEventListener("click", doPrSort);
+      th.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          doPrSort();
+        }
       });
       hdrTr.appendChild(th);
     });
@@ -1873,9 +2225,18 @@
         const tr = document.createElement("tr");
         tr.className = "clickable-row";
         tr.title = mode === "category" ? "Klik untuk drill-down kategori ini" : "Klik untuk menyaring subkategori ini";
-        tr.addEventListener("click", () => {
+        tr.setAttribute("tabindex", "0");
+        tr.setAttribute("role", "button");
+        const onRowSelect = () => {
           if (mode === "category") toggleCategory(r.product_category);
           else toggleSubcategory(r.product_subcategory);
+        };
+        tr.addEventListener("click", onRowSelect);
+        tr.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onRowSelect();
+          }
         });
         cols.forEach(col => {
           const td = document.createElement("td");

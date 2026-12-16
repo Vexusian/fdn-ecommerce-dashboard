@@ -1,6 +1,7 @@
 /* ==========================================================================
    E-Commerce Analytics — PT Falih Desta Niaga Digital
-   Desain Visual UX (Rujukan: docs/wireframes/page-1..4-*.jpeg)
+   Desain Visual UX (Rujukan: docs/wireframes/Overview.jpeg, Sales Performance.jpeg,
+   Order & Payment.jpeg, Product Returns.jpeg)
    ========================================================================== */
 
 :root {
@@ -208,8 +209,16 @@ html, body {
   display: inline-block;
 }
 
+.dataset-meta {
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+  margin-top: 3px;
+  padding-left: 14px;
+  line-height: 1.3;
+}
+
 .dataset-sub {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
   margin-top: 2px;
   padding-left: 14px;
@@ -416,31 +425,39 @@ html, body {
   cursor: pointer;
 }
 
-.pill-select-plain {
-  padding-left: 11px;
-}
-
-.pill-select:focus {
-  outline: none;
-}
-
-.btn-reset {
+.btn-reset-header {
   appearance: none;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
-  color: var(--ink-secondary);
+  height: 32px;
+  padding: 0 11px;
+  gap: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
-  padding: 7px 12px;
+  color: var(--ink-secondary);
   cursor: pointer;
   box-shadow: var(--shadow-card);
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
 
-.btn-reset:hover {
-  background: #edf2f7;
+.btn-reset-header:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: var(--slate);
+  color: var(--ink);
+}
+
+.btn-reset-header:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pill-select:focus {
+  outline: none;
 }
 
 .pill-badge {
@@ -908,7 +925,8 @@ svg text {
   font-size: 11px;
 }
 
-.grid-line {
+.grid-line,
+.grid-line line {
   stroke: #eef2f7;
 }
 
@@ -1146,7 +1164,9 @@ svg text {
 
 button:focus-visible,
 select:focus-visible,
-[tabindex]:focus-visible {
+[tabindex]:focus-visible,
+.sort-th:focus-visible,
+.data-table tbody tr.clickable-row:focus-visible {
   outline: 2px solid #0284c7;
   outline-offset: 2px;
 }

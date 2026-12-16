@@ -71,7 +71,8 @@
             <span class="amber-dot"></span>
             <span id="sidebar-fy">Dataset FY 2021–2025</span>
           </div>
-          <div class="dataset-sub">Business Intelligence Project</div>
+          <div class="dataset-meta">Sumber: Kaggle @datascikhan (CC0)</div>
+          <div class="dataset-sub">Star Schema ETL • BI Kelas B</div>
         </div>
       </div>
     </aside>
@@ -118,11 +119,18 @@
             <span id="filter-popover-count" class="filter-dot-count" hidden>0</span>
           </button>
 
+          <button type="button" id="btn-reset-top" class="btn-reset-header" disabled title="Reset semua filter aktif">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span>Reset</span>
+          </button>
+
           <!-- Floating Filter Popover -->
           <div id="filter-popover" class="filter-popover" role="dialog" aria-label="Filter Lanjutan" hidden>
             <div class="pop-head">
               <span>Filter Dimensi Global</span>
-              <button type="button" id="btn-reset" class="btn-reset-sm">Reset Filter</button>
             </div>
             <div class="pop-field">
               <label for="filter-region">Wilayah</label>
@@ -191,7 +199,7 @@
             <div class="kpi-head">
               <div>
                 <span class="kpi-label">Margin Profit per Unit</span>
-                <span class="kpi-sub">Target ≥ $105/unit</span>
+                <span class="kpi-sub" id="ov-kpi-2-sub">Completed • Target ≥ $105/unit</span>
               </div>
               <span class="kpi-icon-box">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
@@ -301,7 +309,13 @@
               <div>
                 <h2 class="card-title" id="ov-title-channel">Mobile App &amp; Website Menopang Mayoritas Pendapatan</h2>
               </div>
-              <span class="card-badge pill-slate" id="ov-channel-top">Top: -</span>
+              <div class="card-actions">
+                <div class="seg-toggle" role="tablist" aria-label="Metrik Saluran Penjualan">
+                  <button type="button" class="active" data-ov-ch-metric="net" role="tab" aria-selected="true">Net Sales</button>
+                  <button type="button" data-ov-ch-metric="profit" role="tab" aria-selected="false">Profit</button>
+                </div>
+                <span class="card-badge pill-slate" id="ov-channel-top">Top: -</span>
+              </div>
             </div>
             <div class="chart-slot" id="chart-ov-channel"></div>
           </article>
@@ -393,6 +407,10 @@
               <div>
                 <h2 class="card-title" id="sp-title-category">Electronics Menghasilkan Profit Terbesar per Kategori</h2>
               </div>
+              <div class="seg-toggle" role="tablist" aria-label="Peringkat Profit Kategori">
+                <button type="button" class="active" data-sp-cat-rank="top" role="tab" aria-selected="true">Top 5</button>
+                <button type="button" data-sp-cat-rank="bottom" role="tab" aria-selected="false">Bottom 5</button>
+              </div>
             </div>
             <div class="chart-slot" id="chart-sp-category"></div>
           </article>
@@ -411,6 +429,10 @@
               <div>
                 <h2 class="card-title" id="sp-title-segment">Segmen Consumer Mendominasi Total Pendapatan</h2>
               </div>
+              <div class="seg-toggle" role="tablist" aria-label="Metrik Segmen Pelanggan">
+                <button type="button" class="active" data-sp-seg-metric="net" role="tab" aria-selected="true">Net Sales</button>
+                <button type="button" data-sp-seg-metric="profit" role="tab" aria-selected="false">Profit</button>
+              </div>
             </div>
             <div class="chart-slot" id="chart-sp-segment"></div>
           </article>
@@ -426,6 +448,17 @@
               </div>
             </div>
             <div class="chart-slot" id="chart-sp-channel"></div>
+          </article>
+
+          <!-- Hubungan Diskon vs Profit Margin per Kategori -->
+          <article class="card col-12" id="card-sp-scatter">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="sp-title-scatter">Hubungan Tingkat Diskon dan Profit Margin per Kategori</h2>
+              </div>
+              <span class="card-badge pill-slate" id="sp-scatter-badge">15 Kategori</span>
+            </div>
+            <div class="chart-slot" id="chart-sp-scatter"></div>
           </article>
 
           <!-- Tabel Detail & Drill-Down Kinerja Penjualan -->
@@ -696,11 +729,18 @@
           <article class="card col-6">
             <div class="card-head">
               <div>
-                <h2 class="card-title" id="pr-title-subcategory">5 Subkategori dengan Unit Retur Tertinggi</h2>
+                <h2 class="card-title" id="pr-title-breakdown">5 Subkategori dengan Unit Retur Tertinggi</h2>
               </div>
-              <span class="card-badge pill-slate" id="pr-sub-badge">Top 5</span>
+              <div class="card-actions">
+                <div class="seg-toggle" role="tablist" aria-label="Dimensi Rincian Retur">
+                  <button type="button" class="active" data-pr-bar-mode="subcategory" role="tab" aria-selected="true">Subkategori</button>
+                  <button type="button" data-pr-bar-mode="supplier" role="tab" aria-selected="false">Pemasok</button>
+                  <button type="button" data-pr-bar-mode="brand" role="tab" aria-selected="false">Merek</button>
+                </div>
+                <span class="card-badge pill-slate" id="pr-breakdown-badge">Top 5</span>
+              </div>
             </div>
-            <div class="chart-slot" id="chart-pr-subcategory"></div>
+            <div class="chart-slot" id="chart-pr-breakdown"></div>
           </article>
 
           <article class="card col-6">
@@ -711,26 +751,6 @@
               <span class="card-badge pill-slate" id="pr-reason-badge">Unit Retur</span>
             </div>
             <div class="chart-slot" id="chart-pr-reason"></div>
-          </article>
-
-          <article class="card col-6">
-            <div class="card-head">
-              <div>
-                <h2 class="card-title" id="pr-title-supplier">Top Pemasok (Supplier) dengan Unit Retur Tertinggi</h2>
-              </div>
-              <span class="card-badge pill-slate" id="pr-supplier-badge">Top 5</span>
-            </div>
-            <div class="chart-slot" id="chart-pr-supplier"></div>
-          </article>
-
-          <article class="card col-6">
-            <div class="card-head">
-              <div>
-                <h2 class="card-title" id="pr-title-brand">Top Merek (Brand) dengan Unit Retur Tertinggi</h2>
-              </div>
-              <span class="card-badge pill-slate" id="pr-brand-badge">Top 5</span>
-            </div>
-            <div class="chart-slot" id="chart-pr-brand"></div>
           </article>
 
           <!-- Tabel Diagnostik Retur: Subkategori & Kategori -->
