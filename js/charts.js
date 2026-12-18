@@ -1,7 +1,8 @@
 /**
  * D3.js v7 Chart Library for E-Commerce Analytics (PT Falih Desta Niaga Digital)
- * Implements visual patterns referenced in docs/wireframes/page-1..4-*.jpeg,
- * plus Focus+Context d3.brushX(), Bullet Indicators, and Channel x Payment Heatmap.
+ * Implements visual patterns referenced in docs/wireframes/ (Overview, Sales Performance,
+ * Order & Payment, Product Returns), plus Focus+Context d3.brushX(), Bullet Indicators,
+ * Channel x Payment Heatmap, and Discount vs Profit Margin Scatter.
  */
 window.FDNCharts = (function () {
   "use strict";
@@ -85,10 +86,28 @@ window.FDNCharts = (function () {
     return `${Number(v).toFixed(dec)}%`;
   }
 
+  function escHtml(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function prefersReducedMotion() {
+    return typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function dur(ms = 320) {
+    return prefersReducedMotion() ? 0 : ms;
+  }
+
   function renderExtraRowsHtml(extraRows) {
     if (!Array.isArray(extraRows) || !extraRows.length) return "";
     return extraRows
-      .map(r => `<div class="tt-row"><span class="tt-label">${r.label}:</span><span class="tt-val">${r.value}</span></div>`)
+      .map(r => `<div class="tt-row"><span class="tt-label">${escHtml(r.label)}:</span><span class="tt-val">${escHtml(r.value)}</span></div>`)
       .join("");
   }
 
@@ -155,7 +174,11 @@ window.FDNCharts = (function () {
       .y(d => y(d.value))
       .curve(d3.curveMonotoneX);
 
-    g.append("path").datum(data).attr("fill", `url(#${gid})`).attr("d", area);
+    const areaPath = g.append("path")
+      .datum(data)
+      .attr("fill", `url(#${gid})`)
+      .attr("d", area)
+      .style("opacity", 0);
 
     // Optional Average Dashed Line
     if (opts.avgLine !== undefined) {
@@ -167,12 +190,22 @@ window.FDNCharts = (function () {
         .attr("stroke-dasharray", "5,4");
     }
 
-    g.append("path")
+    const linePath = g.append("path")
       .datum(data)
       .attr("fill", "none")
       .attr("stroke", "#4F6575")
       .attr("stroke-width", data.length > 24 ? 1.85 : 2.15)
-      .attr("d", line);
+      .attr("d", line)
+      .style("opacity", 0);
+
+    const tArea = dur(240);
+    if (tArea > 0) {
+      areaPath.transition().duration(tArea).style("opacity", 1);
+      linePath.transition().duration(tArea).style("opacity", 1);
+    } else {
+      areaPath.style("opacity", 1);
+      linePath.style("opacity", 1);
+    }
 
     const peakItem = data.reduce((best, cur) => (cur.value > best.value ? cur : best), data[0]);
 
@@ -275,8 +308,8 @@ window.FDNCharts = (function () {
         hDot.attr("cx", x(d.ym)).attr("cy", y(d.value)).style("opacity", 1);
         const valText = opts.tooltipValFmt ? opts.tooltipValFmt(d.value) : fmtMoneyCompact(d.value);
         showTooltip(`
-          <div class="tt-title">${d.fullLabel || d.label}</div>
-          <div class="tt-row"><span class="tt-label">${opts.metricLabel || "Nilai"}:</span><span class="tt-val">${valText}</span></div>
+          <div class="tt-title">${escHtml(d.fullLabel || d.label)}</div>
+          <div class="tt-row"><span class="tt-label">${escHtml(opts.metricLabel || "Nilai")}:</span><span class="tt-val">${escHtml(valText)}</span></div>
           ${d.orders !== undefined ? `<div class="tt-row"><span class="tt-label">Pesanan:</span><span class="tt-val">${fmtInt(d.orders)}</span></div>` : ""}
           ${d.profit !== undefined ? `<div class="tt-row"><span class="tt-label">Profit:</span><span class="tt-val">${fmtMoneyCompact(d.profit)}</span></div>` : ""}
         `, event);
@@ -411,12 +444,16 @@ window.FDNCharts = (function () {
       .attr("rx", 3)
       .attr("fill", "#E2E8F0");
 
-    svg.append("rect")
+    const barW = Math.max(4, x(actual));
+    const fillBar = svg.append("rect")
       .attr("x", 0).attr("y", 4)
-      .attr("width", Math.max(4, x(actual)))
-      .attr("height", 6)
+      .attr("width", dur(320) > 0 ? 0 : barW).attr("height", 6)
       .attr("rx", 3)
       .attr("fill", fillCol);
+
+    if (dur(320) > 0) {
+      fillBar.transition().duration(dur(320)).ease(d3.easeCubicOut).attr("width", barW);
+    }
 
     const tx = x(targetVal);
     svg.append("line")
@@ -449,19 +486,28 @@ window.FDNCharts = (function () {
 
     const colors = opts.colors || PALETTE;
 
+    const tCol = dur(320);
     const bars = g.selectAll(".col-bar")
       .data(data)
       .join("rect")
       .attr("x", d => x(d.label))
-      .attr("y", d => y(d.value))
+      .attr("y", tCol > 0 ? ih : d => y(d.value))
       .attr("width", x.bandwidth())
-      .attr("height", d => Math.max(2, ih - y(d.value)))
+      .attr("height", tCol > 0 ? 0 : d => Math.max(2, ih - y(d.value)))
       .attr("rx", 6)
       .attr("fill", (d, i) => d.color || colors[i % colors.length])
       .attr("opacity", d => (!opts.activeKey || opts.activeKey === d.key) ? 1 : 0.26)
       .attr("stroke", d => (opts.activeKey && opts.activeKey === d.key) ? "#0F172A" : "none")
       .attr("stroke-width", d => (opts.activeKey && opts.activeKey === d.key) ? 1.8 : 0)
       .style("cursor", opts.onClick ? "pointer" : "default");
+
+    if (tCol > 0) {
+      bars.transition()
+        .duration(tCol)
+        .ease(d3.easeCubicOut)
+        .attr("y", d => y(d.value))
+        .attr("height", d => Math.max(2, ih - y(d.value)));
+    }
 
     if (opts.onClick) {
       bars
@@ -476,8 +522,8 @@ window.FDNCharts = (function () {
       .on("mousemove", (event, d) => {
         const valText = opts.valueFmt ? opts.valueFmt(d.value) : fmtInt(d.value);
         showTooltip(`
-          <div class="tt-title">${d.label}</div>
-          <div class="tt-row"><span class="tt-label">${opts.metricLabel || "Total"}:</span><span class="tt-val">${valText}</span></div>
+          <div class="tt-title">${escHtml(d.label)}</div>
+          <div class="tt-row"><span class="tt-label">${escHtml(opts.metricLabel || "Total")}:</span><span class="tt-val">${escHtml(valText)}</span></div>
           ${d.pct !== undefined ? `<div class="tt-row"><span class="tt-label">Porsi:</span><span class="tt-val">${fmtPct(d.pct)}</span></div>` : ""}
           ${renderExtraRowsHtml(d.extraRows)}
         `, event);
@@ -541,26 +587,44 @@ window.FDNCharts = (function () {
     const arc = d3.arc().innerRadius(rInner).outerRadius(rOuter).cornerRadius(3);
     const arcActive = d3.arc().innerRadius(rInner).outerRadius(rOuter + 3).cornerRadius(3);
 
+    const tDonut = dur(340);
     const paths = g.selectAll("path")
       .data(pie(data))
       .join("path")
-      .attr("d", d => (opts.activeKey && opts.activeKey === d.data.key) ? arcActive(d) : arc(d))
       .attr("fill", (d, i) => d.data.color || colors[i % colors.length])
       .attr("opacity", d => (!opts.activeKey || opts.activeKey === d.data.key) ? 1 : 0.25)
       .attr("stroke", d => (opts.activeKey && opts.activeKey === d.data.key) ? "#0F172A" : "none")
       .attr("stroke-width", d => (opts.activeKey && opts.activeKey === d.data.key) ? 1.6 : 0)
       .style("cursor", opts.onClick ? "pointer" : "default");
 
+    if (tDonut > 0) {
+      paths.transition()
+        .duration(tDonut)
+        .ease(d3.easeCubicOut)
+        .attrTween("d", d => {
+          const useArc = (opts.activeKey && opts.activeKey === d.data.key) ? arcActive : arc;
+          const interp = d3.interpolate({ startAngle: d.startAngle, endAngle: d.startAngle }, d);
+          return t => useArc(interp(t));
+        });
+    } else {
+      paths.attr("d", d => (opts.activeKey && opts.activeKey === d.data.key) ? arcActive(d) : arc(d));
+    }
+
     if (opts.onClick) {
-      paths.on("click", (_, d) => { hideTooltip(); opts.onClick(d.data.key); });
+      paths
+        .attr("tabindex", "0")
+        .attr("role", "button")
+        .attr("aria-label", d => `${d.data.label}: ${opts.valueFmt ? opts.valueFmt(d.data.value) : fmtInt(d.data.value)} (${fmtPct(d.data.pct)})`)
+        .on("click", (_, d) => { hideTooltip(); opts.onClick(d.data.key); })
+        .on("keydown", (event, d) => makeKeyHandler(opts.onClick, d.data.key)(event));
     }
 
     paths
       .on("mousemove", (event, d) => {
         const valText = opts.valueFmt ? opts.valueFmt(d.data.value) : fmtInt(d.data.value);
         showTooltip(`
-          <div class="tt-title">${d.data.label}</div>
-          <div class="tt-row"><span class="tt-label">Nilai:</span><span class="tt-val">${valText}</span></div>
+          <div class="tt-title">${escHtml(d.data.label)}</div>
+          <div class="tt-row"><span class="tt-label">Nilai:</span><span class="tt-val">${escHtml(valText)}</span></div>
           <div class="tt-row"><span class="tt-label">Persentase:</span><span class="tt-val">${fmtPct(d.data.pct)}</span></div>
           ${renderExtraRowsHtml(d.data.extraRows)}
         `, event);
@@ -600,7 +664,8 @@ window.FDNCharts = (function () {
         row
           .attr("tabindex", "0")
           .attr("role", "button")
-          .on("click", () => opts.onClick(d.key))
+          .attr("aria-label", `${d.label}: ${opts.valueFmt ? opts.valueFmt(d.value) : fmtInt(d.value)} (${fmtPct(d.pct)})`)
+          .on("click", () => { hideTooltip(); opts.onClick(d.key); })
           .on("keydown", makeKeyHandler(opts.onClick, d.key));
       } else {
         row.style("cursor", "default");
@@ -650,12 +715,13 @@ window.FDNCharts = (function () {
       .attr("fill", "#EDF2F7");
 
     // Filled rounded bars
+    const tTrack = dur(320);
     const fills = g.selectAll(".track-fill")
       .data(data)
       .join("rect")
       .attr("x", 0)
       .attr("y", d => y(d.label))
-      .attr("width", d => Math.max(6, x(d.value)))
+      .attr("width", tTrack > 0 ? 0 : d => Math.max(6, x(d.value)))
       .attr("height", Math.min(18, y.bandwidth()))
       .attr("rx", 6)
       .attr("fill", (d, i) => d.color || colors[i % colors.length])
@@ -663,6 +729,13 @@ window.FDNCharts = (function () {
       .attr("stroke", d => (opts.activeKey && opts.activeKey === d.key) ? "#0F172A" : "none")
       .attr("stroke-width", d => (opts.activeKey && opts.activeKey === d.key) ? 1.4 : 0)
       .style("cursor", opts.onClick ? "pointer" : "default");
+
+    if (tTrack > 0) {
+      fills.transition()
+        .duration(tTrack)
+        .ease(d3.easeCubicOut)
+        .attr("width", d => Math.max(6, x(d.value)));
+    }
 
     // Invisible full-row hit rect so short bars are still easy to click/hover
     const hits = g.selectAll(".track-hit")
@@ -688,8 +761,8 @@ window.FDNCharts = (function () {
       .on("mousemove", (event, d) => {
         const valText = opts.valueFmt ? opts.valueFmt(d.value) : fmtInt(d.value);
         showTooltip(`
-          <div class="tt-title">${d.label}</div>
-          <div class="tt-row"><span class="tt-label">${opts.metricLabel || "Jumlah"}:</span><span class="tt-val">${valText}</span></div>
+          <div class="tt-title">${escHtml(d.label)}</div>
+          <div class="tt-row"><span class="tt-label">${escHtml(opts.metricLabel || "Jumlah")}:</span><span class="tt-val">${escHtml(valText)}</span></div>
           ${d.pct !== undefined ? `<div class="tt-row"><span class="tt-label">Proporsi:</span><span class="tt-val">${fmtPct(d.pct)}</span></div>` : ""}
           ${renderExtraRowsHtml(d.extraRows)}
         `, event);
@@ -699,7 +772,8 @@ window.FDNCharts = (function () {
     // Keep reference for readability
     void fills;
 
-    // Left category labels
+    // Left category labels (clamp dynamically to leftM so labels never clip off left SVG edge)
+    const maxChars = Math.max(12, Math.floor((leftM - 16) / 6.3));
     g.selectAll(".track-lbl")
       .data(data)
       .join("text")
@@ -711,7 +785,7 @@ window.FDNCharts = (function () {
       .attr("fill", d => opts.activeKey && opts.activeKey === d.key ? "#0F172A" : "#334155")
       .attr("opacity", d => (!opts.activeKey || opts.activeKey === d.key) ? 1 : 0.42)
       .style("pointer-events", "none")
-      .text(d => d.label.length > 28 ? `${d.label.slice(0, 27)}…` : d.label);
+      .text(d => d.label.length > maxChars ? `${d.label.slice(0, maxChars - 1)}…` : d.label);
 
     // Right value + optional pct labels
     g.selectAll(".track-val")
@@ -755,17 +829,33 @@ window.FDNCharts = (function () {
       .attr("transform", d => `translate(${x0(d.label)},0)`)
       .attr("opacity", d => (!opts.activeKey || opts.activeKey === d.key) ? 1 : 0.25);
 
-    groups.append("rect")
-      .attr("x", x1("gross")).attr("y", d => y(d.gross))
-      .attr("width", x1.bandwidth()).attr("height", d => Math.max(2, ih - y(d.gross)))
-      .attr("rx", 4).attr("fill", "#DCE7EE");
+    const tGrp = dur(320);
+    const grossBars = groups.append("rect")
+      .attr("x", x1("gross"))
+      .attr("y", tGrp > 0 ? ih : d => y(d.gross))
+      .attr("width", x1.bandwidth())
+      .attr("height", tGrp > 0 ? 0 : d => Math.max(2, ih - y(d.gross)))
+      .attr("rx", 4)
+      .attr("fill", "#DCE7EE");
 
-    groups.append("rect")
-      .attr("x", x1("net")).attr("y", d => y(d.net))
-      .attr("width", x1.bandwidth()).attr("height", d => Math.max(2, ih - y(d.net)))
-      .attr("rx", 4).attr("fill", (d, i) => i === 2 ? "#E5B060" : "#4F6575")
+    const netBars = groups.append("rect")
+      .attr("x", x1("net"))
+      .attr("y", tGrp > 0 ? ih : d => y(d.net))
+      .attr("width", x1.bandwidth())
+      .attr("height", tGrp > 0 ? 0 : d => Math.max(2, ih - y(d.net)))
+      .attr("rx", 4)
+      .attr("fill", "#4F6575")
       .attr("stroke", d => (opts.activeKey && opts.activeKey === d.key) ? "#0F172A" : "none")
       .attr("stroke-width", d => (opts.activeKey && opts.activeKey === d.key) ? 1.5 : 0);
+
+    if (tGrp > 0) {
+      grossBars.transition().duration(tGrp).ease(d3.easeCubicOut)
+        .attr("y", d => y(d.gross))
+        .attr("height", d => Math.max(2, ih - y(d.gross)));
+      netBars.transition().duration(tGrp).ease(d3.easeCubicOut)
+        .attr("y", d => y(d.net))
+        .attr("height", d => Math.max(2, ih - y(d.net)));
+    }
 
     const hits = groups.append("rect")
       .attr("x", 0).attr("y", 0).attr("width", x0.bandwidth()).attr("height", ih).attr("fill", "transparent")
@@ -775,6 +865,7 @@ window.FDNCharts = (function () {
       hits
         .attr("tabindex", "0")
         .attr("role", "button")
+        .attr("aria-label", d => `${d.label}: Gross ${fmtMoneyCompact(d.gross)}, Net ${fmtMoneyCompact(d.net)}`)
         .on("click", (_, d) => { hideTooltip(); opts.onClick(d.key); })
         .on("keydown", (event, d) => makeKeyHandler(opts.onClick, d.key)(event));
     }
@@ -783,7 +874,7 @@ window.FDNCharts = (function () {
       .on("mousemove", (event, d) => {
         const marginPct = d.net > 0 ? (d.profit / d.net) * 100 : 0;
         showTooltip(`
-          <div class="tt-title">${d.label}</div>
+          <div class="tt-title">${escHtml(d.label)}</div>
           <div class="tt-row"><span class="tt-label">Gross Sales:</span><span class="tt-val">${fmtMoneyCompact(d.gross)}</span></div>
           <div class="tt-row"><span class="tt-label">Net Sales:</span><span class="tt-val">${fmtMoneyCompact(d.net)}</span></div>
           <div class="tt-row"><span class="tt-label">Profit:</span><span class="tt-val">${fmtMoneyCompact(d.profit)}</span></div>
@@ -830,42 +921,56 @@ window.FDNCharts = (function () {
       Cancelled: "#4F6575"
     };
 
+    const tStack = dur(320);
     data.forEach(row => {
       let acc = 0;
       const isSelectedRow = opts.activeKey && opts.activeKey === row.key;
       const rowOpacity = (!opts.activeKey || isSelectedRow) ? 1 : 0.25;
+      const rowG = g.append("g");
+      if (opts.onClick) {
+        rowG
+          .attr("tabindex", "0")
+          .attr("role", "button")
+          .attr("aria-label", `${row.label}: total ${fmtInt(row.total)} pesanan`)
+          .style("cursor", "pointer")
+          .on("click", () => {
+            hideTooltip();
+            opts.onClick(row.key);
+          })
+          .on("keydown", event => makeKeyHandler(opts.onClick, row.key)(event));
+      }
+
       row.parts.forEach(p => {
         if (p.count <= 0) return;
-        const w = Math.max(1, x(acc + p.count) - x(acc));
-        g.append("rect")
-          .attr("x", x(acc))
+        const xStart = x(acc);
+        const w = Math.max(1, x(acc + p.count) - xStart);
+        const rect = rowG.append("rect")
+          .attr("x", tStack > 0 ? 0 : xStart)
           .attr("y", y(row.label))
-          .attr("width", w)
+          .attr("width", tStack > 0 ? 0 : w)
           .attr("height", Math.min(22, y.bandwidth()))
           .attr("fill", statusColors[p.status] || "#94A3B8")
           .attr("opacity", rowOpacity)
           .attr("stroke", "#FFFFFF")
           .attr("stroke-width", 1)
-          .style("cursor", opts.onClick ? "pointer" : "default")
-          .on("click", () => {
-            if (opts.onClick) {
-              hideTooltip();
-              opts.onClick(row.key);
-            }
-          })
           .on("mousemove", event => {
             showTooltip(`
-              <div class="tt-title">${row.label} • ${p.status}</div>
+              <div class="tt-title">${escHtml(row.label)} • ${escHtml(p.status)}</div>
               <div class="tt-row"><span class="tt-label">Pesanan:</span><span class="tt-val">${fmtInt(p.count)}</span></div>
               <div class="tt-row"><span class="tt-label">Proporsi:</span><span class="tt-val">${fmtPct(p.pct)}</span></div>
             `, event);
           })
           .on("mouseleave", hideTooltip);
+        if (tStack > 0) {
+          rect.transition().duration(tStack).ease(d3.easeCubicOut)
+            .attr("x", xStart)
+            .attr("width", w);
+        }
         acc += p.count;
       });
 
       if (isSelectedRow && row.total > 0) {
-        g.append("rect")
+        rowG.append("rect")
           .attr("x", 0)
           .attr("y", y(row.label))
           .attr("width", Math.max(2, x(row.total)))
@@ -876,7 +981,7 @@ window.FDNCharts = (function () {
           .style("pointer-events", "none");
       }
 
-      g.append("text")
+      rowG.append("text")
         .attr("x", x(row.total) + 8)
         .attr("y", y(row.label) + Math.min(22, y.bandwidth()) / 2 + 4)
         .attr("font-size", 11.5)
@@ -930,7 +1035,15 @@ window.FDNCharts = (function () {
       .attr("transform", d => `translate(${x(d.method)},${y(d.channel)})`)
       .style("cursor", opts.onClick ? "pointer" : "default");
 
-    cells.append("rect")
+    const tHm = dur(240);
+    const hmTargetOpacity = d => {
+      if (!opts.activeChannel && !opts.activeMethod) return 1;
+      const chMatch = !opts.activeChannel || opts.activeChannel === d.channel;
+      const pmMatch = !opts.activeMethod || opts.activeMethod === d.method;
+      return chMatch && pmMatch ? 1 : 0.35;
+    };
+
+    const hmRects = cells.append("rect")
       .attr("width", x.bandwidth())
       .attr("height", y.bandwidth())
       .attr("rx", 6)
@@ -945,12 +1058,11 @@ window.FDNCharts = (function () {
         const pmMatch = !opts.activeMethod || opts.activeMethod === d.method;
         return (opts.activeChannel || opts.activeMethod) && chMatch && pmMatch ? 2 : 1.5;
       })
-      .attr("opacity", d => {
-        if (!opts.activeChannel && !opts.activeMethod) return 1;
-        const chMatch = !opts.activeChannel || opts.activeChannel === d.channel;
-        const pmMatch = !opts.activeMethod || opts.activeMethod === d.method;
-        return chMatch && pmMatch ? 1 : 0.35;
-      });
+      .attr("opacity", tHm > 0 ? 0 : hmTargetOpacity);
+
+    if (tHm > 0) {
+      hmRects.transition().duration(tHm).attr("opacity", hmTargetOpacity);
+    }
 
     cells.append("text")
       .attr("x", x.bandwidth() / 2)
@@ -966,6 +1078,7 @@ window.FDNCharts = (function () {
       cells
         .attr("tabindex", "0")
         .attr("role", "button")
+        .attr("aria-label", d => `${d.channel} × ${d.method}: gagal bayar ${fmtPct(d.failRate, 2)}`)
         .on("click", (_, d) => { hideTooltip(); opts.onClick(d.channel, d.method); })
         .on("keydown", (event, d) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -979,7 +1092,7 @@ window.FDNCharts = (function () {
     cells
       .on("mousemove", (event, d) => {
         showTooltip(`
-          <div class="tt-title">${d.channel} • ${d.method}</div>
+          <div class="tt-title">${escHtml(d.channel)} • ${escHtml(d.method)}</div>
           <div class="tt-row"><span class="tt-label">Total Pesanan:</span><span class="tt-val">${fmtInt(d.total)}</span></div>
           <div class="tt-row"><span class="tt-label">Gagal Bayar:</span><span class="tt-val">${fmtInt(d.failed)} (${fmtPct(d.failRate, 2)})</span></div>
           <div class="tt-row"><span class="tt-label">Dibatalkan:</span><span class="tt-val">${fmtInt(d.cancelled)} (${fmtPct(d.cancelRate, 2)})</span></div>
@@ -1015,6 +1128,212 @@ window.FDNCharts = (function () {
       .text(`${fmtPct(maxR, 2)} (klik sel untuk filter silang)`);
   }
 
+  // 8. Scatter / Bubble Chart: Discount Rate % vs Profit Margin % per Category (Page 2)
+  function renderDiscountMarginScatter(target, data, opts = {}) {
+    const ctx = prepContainer(target, 760);
+    if (!ctx) return;
+    const { el, width } = ctx;
+    if (!data || !data.length) return emptyState(el);
+
+    const height = opts.height || 265;
+    const margin = { top: 24, right: 30, bottom: 38, left: 54 };
+    const iw = Math.max(200, width - margin.left - margin.right);
+    const ih = height - margin.top - margin.bottom;
+
+    const svg = makeSvg(el, width, height);
+    const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+    const xVals = data.map(d => d.discountRate);
+    const yVals = data.map(d => d.marginPct);
+    const xMinRaw = d3.min(xVals);
+    const xMaxRaw = d3.max(xVals);
+    const yMinRaw = d3.min(yVals);
+    const yMaxRaw = d3.max(yVals);
+
+    const xSpan = Math.max(xMaxRaw - xMinRaw, 1.5);
+    const ySpan = Math.max(yMaxRaw - yMinRaw, 2.0);
+    const x = d3.scaleLinear()
+      .domain([Math.max(0, xMinRaw - xSpan * 0.18), xMaxRaw + xSpan * 0.18])
+      .nice(5)
+      .range([0, iw]);
+    const y = d3.scaleLinear()
+      .domain([Math.max(0, yMinRaw - ySpan * 0.18), yMaxRaw + ySpan * 0.18])
+      .nice(5)
+      .range([ih, 0]);
+
+    const maxNet = d3.max(data, d => d.netSales) || 1;
+    const minNet = d3.min(data, d => d.netSales) || 0;
+    const rScale = d3.scaleSqrt()
+      .domain([Math.min(minNet, maxNet * 0.2), maxNet])
+      .range([7, 20]);
+
+    // Gridlines
+    g.append("g")
+      .attr("class", "grid-line")
+      .call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(""))
+      .select(".domain").remove();
+    g.append("g")
+      .attr("class", "grid-line")
+      .attr("transform", `translate(0,${ih})`)
+      .call(d3.axisBottom(x).ticks(5).tickSize(-ih).tickFormat(""))
+      .select(".domain").remove();
+
+    // Average Reference Lines (X & Y)
+    const avgDisc = opts.avgDiscount ?? d3.mean(data, d => d.discountRate);
+    const avgMarg = opts.avgMargin ?? d3.mean(data, d => d.marginPct);
+
+    if (Number.isFinite(avgDisc)) {
+      g.append("line")
+        .attr("x1", x(avgDisc)).attr("x2", x(avgDisc))
+        .attr("y1", 0).attr("y2", ih)
+        .attr("stroke", "#94A3B8")
+        .attr("stroke-width", 1.2)
+        .attr("stroke-dasharray", "4,4");
+      g.append("text")
+        .attr("x", Math.min(iw - 4, x(avgDisc) + 5))
+        .attr("y", 10)
+        .attr("font-size", 9.8)
+        .attr("font-weight", 600)
+        .attr("fill", "#64748B")
+        .text(`Rerata Diskon ${fmtPct(avgDisc, 2)}`);
+    }
+
+    if (Number.isFinite(avgMarg)) {
+      g.append("line")
+        .attr("x1", 0).attr("x2", iw)
+        .attr("y1", y(avgMarg)).attr("y2", y(avgMarg))
+        .attr("stroke", "#E5B060")
+        .attr("stroke-width", 1.35)
+        .attr("stroke-dasharray", "5,4");
+      g.append("text")
+        .attr("x", 4)
+        .attr("y", Math.max(10, y(avgMarg) - 5))
+        .attr("font-size", 9.8)
+        .attr("font-weight", 600)
+        .attr("fill", "#92400E")
+        .text(`Rerata Margin ${fmtPct(avgMarg, 1)}`);
+    }
+
+    const sortedByNet = [...data].sort((a, b) => b.netSales - a.netSales);
+    const tSc = dur(320);
+
+    const nodes = g.selectAll(".scatter-node")
+      .data(sortedByNet, d => d.key)
+      .join("g")
+      .attr("class", "scatter-node")
+      .attr("transform", d => `translate(${x(d.discountRate)},${y(d.marginPct)})`)
+      .style("cursor", opts.onClick ? "pointer" : "default");
+
+    const circles = nodes.append("circle")
+      .attr("r", tSc > 0 ? 0 : d => rScale(d.netSales))
+      .attr("fill", d => {
+        if (opts.activeKey && opts.activeKey === d.key) return "#E5B060";
+        return d.marginPct >= avgMarg ? "#7DA7BE" : "#E5B060";
+      })
+      .attr("fill-opacity", d => (!opts.activeKey || opts.activeKey === d.key) ? 0.78 : 0.22)
+      .attr("stroke", d => (opts.activeKey && opts.activeKey === d.key) ? "#0F172A" : "#4F6575")
+      .attr("stroke-width", d => (opts.activeKey && opts.activeKey === d.key) ? 2.2 : 1.3);
+
+    if (tSc > 0) {
+      circles.transition().duration(tSc).ease(d3.easeCubicOut).attr("r", d => rScale(d.netSales));
+    }
+
+    if (opts.onClick) {
+      nodes
+        .attr("tabindex", "0")
+        .attr("role", "button")
+        .attr("aria-label", d => `${d.label}: Diskon ${fmtPct(d.discountRate, 2)}, Margin ${fmtPct(d.marginPct, 1)}, Net Sales ${fmtMoneyCompact(d.netSales)}`)
+        .on("click", (_, d) => { hideTooltip(); opts.onClick(d.key); })
+        .on("keydown", (event, d) => makeKeyHandler(opts.onClick, d.key)(event));
+    }
+
+    nodes
+      .on("mousemove", (event, d) => {
+        showTooltip(`
+          <div class="tt-title">${escHtml(d.label)}</div>
+          <div class="tt-row"><span class="tt-label">Tingkat Diskon:</span><span class="tt-val">${fmtPct(d.discountRate, 2)}</span></div>
+          <div class="tt-row"><span class="tt-label">Profit Margin:</span><span class="tt-val">${fmtPct(d.marginPct, 1)}</span></div>
+          <div class="tt-row"><span class="tt-label">Net Sales:</span><span class="tt-val">${fmtMoneyCompact(d.netSales)}</span></div>
+          <div class="tt-row"><span class="tt-label">Profit:</span><span class="tt-val">${fmtMoneyCompact(d.profit)}</span></div>
+          <div class="tt-row"><span class="tt-label">Total Diskon:</span><span class="tt-val">${fmtMoneyCompact(d.discount)}</span></div>
+        `, event);
+      })
+      .on("mouseleave", hideTooltip);
+
+    // Pick notable categories to label while avoiding label overlaps
+    const highMarg = [...data].sort((a, b) => b.marginPct - a.marginPct)[0];
+    const lowMarg = [...data].sort((a, b) => a.marginPct - b.marginPct)[0];
+    const highDisc = [...data].sort((a, b) => b.discountRate - a.discountRate)[0];
+    const mustLabel = new Set([
+      ...sortedByNet.slice(0, 4).map(d => d.key),
+      highMarg?.key,
+      lowMarg?.key,
+      highDisc?.key,
+      opts.activeKey
+    ].filter(Boolean));
+
+    const placedBoxes = [];
+    sortedByNet.filter(d => mustLabel.has(d.key)).forEach(d => {
+      const cx = x(d.discountRate);
+      const cy = y(d.marginPct);
+      const r = rScale(d.netSales);
+      const ly = cy - r - 5 < 10 ? cy + r + 11 : cy - r - 5;
+      const lbl = d.label.length > 18 ? `${d.label.slice(0, 17)}…` : d.label;
+      const bw = lbl.length * 6;
+      const bx0 = Math.max(bw / 2, Math.min(iw - bw / 2, cx)) - bw / 2;
+      const box = { x0: bx0, x1: bx0 + bw, y0: ly - 9, y1: ly + 3 };
+      const collides = placedBoxes.some(b =>
+        !(box.x1 < b.x0 - 4 || box.x0 > b.x1 + 4 || box.y1 < b.y0 - 2 || box.y0 > b.y1 + 2)
+      );
+      if (!collides || d.key === opts.activeKey) {
+        placedBoxes.push(box);
+        g.append("text")
+          .attr("x", Math.max(bw / 2, Math.min(iw - bw / 2, cx)))
+          .attr("y", ly)
+          .attr("text-anchor", "middle")
+          .attr("font-size", 10.2)
+          .attr("font-weight", d.key === opts.activeKey ? 700 : 600)
+          .attr("fill", "#0F172A")
+          .style("pointer-events", "none")
+          .style("paint-order", "stroke")
+          .style("stroke", "#FFFFFF")
+          .style("stroke-width", "3.5px")
+          .text(lbl);
+      }
+    });
+
+    // Axes + Titles
+    g.append("g")
+      .attr("class", "axis")
+      .attr("transform", `translate(0,${ih})`)
+      .call(d3.axisBottom(x).ticks(5).tickSize(0).tickPadding(6).tickFormat(v => `${v.toFixed(1)}%`))
+      .select(".domain").remove();
+
+    g.append("g")
+      .attr("class", "axis")
+      .call(d3.axisLeft(y).ticks(5).tickSize(0).tickPadding(7).tickFormat(v => `${v.toFixed(0)}%`))
+      .select(".domain").remove();
+
+    svg.append("text")
+      .attr("x", margin.left + iw / 2)
+      .attr("y", height - 5)
+      .attr("text-anchor", "middle")
+      .attr("font-size", 10.5)
+      .attr("font-weight", 600)
+      .attr("fill", "#64748B")
+      .text("Tingkat Diskon (% dari Gross Sales)");
+
+    svg.append("text")
+      .attr("transform", "rotate(-90)")
+      .attr("x", -(margin.top + ih / 2))
+      .attr("y", 14)
+      .attr("text-anchor", "middle")
+      .attr("font-size", 10.5)
+      .attr("font-weight", 600)
+      .attr("fill", "#64748B")
+      .text("Profit Margin (%)");
+  }
+
   return {
     PALETTE,
     hideTooltip,
@@ -1029,6 +1348,7 @@ window.FDNCharts = (function () {
     renderTrackBars,
     renderGroupedGrossNet,
     renderStackedChannelStatus,
-    renderChannelPaymentHeatmap
+    renderChannelPaymentHeatmap,
+    renderDiscountMarginScatter
   };
 })();
