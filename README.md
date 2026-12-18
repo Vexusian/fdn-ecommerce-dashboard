@@ -3,7 +3,7 @@
 Proyek Tugas Besar mata kuliah **Business Intelligence (Kelas B)** dengan tema *"Dari Data ke Keputusan: Merancang Solusi BI dan Dashboard Interaktif dengan D3.js"*.
 
 - **Organisasi (Asumsi Skenario):** PT Falih Desta Niaga Digital (Fiktif) — *E-Commerce* skala nasional
-- **Live Dashboard (GitHub Pages):** *(menyusul)*
+- **Live Dashboard (GitHub Pages):** https://vexusian.github.io/fdn-ecommerce-dashboard/
 - **Dokumen Tugas 1:** [Google Docs Tugas 1](https://docs.google.com/document/d/1sH0G4aF-ZKTyMXUzoV6MQLsdJZ_HVQCOXCET0u2xxaw/edit)
 
 ---
@@ -31,8 +31,8 @@ Proyek Tugas Besar mata kuliah **Business Intelligence (Kelas B)** dengan tema *
 
 ## KPI Utama yang Dipantau
 
-1. **Rata-rata Keuntungan Bersih per Pesanan** (`SUM(profit) / COUNT(order_id)`)
-2. **Margin Keuntungan Bersih per Unit** (`SUM(profit) / SUM(quantity)`)
+1. **Rata-rata Keuntungan Bersih per Pesanan (*Completed*):** `SUM(profit) / COUNT(order_id)` untuk `order_status = 'Completed'` (baseline `$526`, target `≥ $575`)
+2. **Margin Keuntungan Bersih per Unit (*Completed*):** `SUM(profit) / SUM(quantity)` untuk `order_status = 'Completed'` (baseline `$92/unit`, target `≥ $105/unit`)
 3. **Tingkat Pengembalian Barang (*Return Rate*)**
 4. **Tingkat Pembatalan Pesanan (*Cancellation Rate*)**
 5. **Tingkat Kegagalan Pembayaran (*Payment Failure Rate*)**

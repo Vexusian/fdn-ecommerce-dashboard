@@ -952,7 +952,7 @@
     setText("ov-kpi-2-sub", `Completed • Target ≥ $${C.fmtInt(t2)}/unit`);
     const pill2 = document.getElementById("ov-kpi-2-pill");
     pill2.textContent = diff2 >= 0 ? `✓ +$${C.fmtInt(diff2)}` : `▼ -$${C.fmtInt(Math.abs(diff2))}`;
-    pill2.title = `KPI 2 (Completed: ${C.fmtInt(compQty)} unit) • Aktual $${C.fmtInt(marginPerUnit)} vs Target ≥ $${C.fmtInt(t2)} (Ref. All Status: $${C.fmtInt(marginPerUnitAll)}/unit; Baseline Tugas 1: $${C.fmtInt(getKpiBaseline("KPI_2_ALL", 98))}/unit)`;
+    pill2.title = `KPI 2 (Completed: ${C.fmtInt(compQty)} unit) • Aktual $${C.fmtInt(marginPerUnit)} vs Target ≥ $${C.fmtInt(t2)} (Baseline Tugas 1: $${C.fmtInt(getKpiBaseline("KPI_2", 92))}/unit Completed; Ref. All Status: $${C.fmtInt(marginPerUnitAll)}/unit)`;
     pill2.className = `kpi-pill ${diff2 >= 0 ? "pill-mint" : "pill-amber"}`;
     C.renderKpiBullet("#ov-kpi-2-bullet", { actual: marginPerUnit, targetVal: t2, maxVal: Math.max(t2 * 1.35, marginPerUnit * 1.15), unitFmt: v => `$${C.fmtInt(v)}/unit` });
 
